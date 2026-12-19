@@ -1,0 +1,34 @@
+/* Design tokens (Phase 0 placeholder).
+   Tailwind + shadcn/ui replace/extend these as the UI work begins; keeping the
+   palette in CSS variables now means components can reference tokens, not
+   hard-coded colors, from day one. */
+:root {
+  --bg: #0b0f17;
+  --surface: #121826;
+  --border: #1f2a3a;
+  --text: #e6edf3;
+  --text-muted: #9fb0c3;
+  --accent: #4f8cff;
+  --ok: #3fb950;
+  --warn: #d29922;
+  --radius: 10px;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  line-height: 1.5;
+}
+
+a {
+  color: var(--accent);
+}
