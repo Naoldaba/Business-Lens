@@ -13,17 +13,23 @@ from app.providers.stub import StubProvider
 
 
 def build_provider(settings: Settings) -> LLMProvider:
-    """Select a provider from configuration.
+    """Select a provider from configuration (LLM_PROVIDER + LLM_MODEL).
 
-    Falls back to the offline stub when no API key is set, so dev and tests
-    run without network access or credentials.
+    Falls back to the offline stub when the selected provider has no API key, so
+    dev and tests run without network access or credentials. Raises on a provider
+    that isn't implemented yet, rather than silently using the wrong vendor.
     """
-    if settings.anthropic_api_key:
-        return ClaudeProvider(
-            api_key=settings.anthropic_api_key,
-            model=settings.anthropic_model,
-        )
-    return StubProvider(model=settings.anthropic_model)
+    provider = settings.llm_provider.lower()
+    if provider == "anthropic":
+        if settings.anthropic_api_key:
+            return ClaudeProvider(
+                api_key=settings.anthropic_api_key,
+                model=settings.llm_model,
+            )
+        return StubProvider(model=settings.llm_model)
+    raise ValueError(
+        f"unsupported LLM_PROVIDER {settings.llm_provider!r}; implemented: anthropic"
+    )
 
 
 __all__ = ["LLMProvider", "ClaudeProvider", "StubProvider", "build_provider"]

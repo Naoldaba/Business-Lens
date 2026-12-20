@@ -3,13 +3,19 @@
 Settings are read from a .env file (repo root) and the environment rather than
 hardcoded, via pydantic-settings. Values set in the real environment win over
 the .env file, and a missing .env is fine (Docker and CI populate the
-environment directly). Secrets (ANTHROPIC_API_KEY) come from .env in dev and a
-secret store in prod (see docs/implementation_plan.md).
+environment directly). Secrets (the active provider's API key) come from .env in
+dev and a secret store in prod (see docs/implementation_plan.md).
+
+LLM access is provider-agnostic (spec §9): LLM_PROVIDER selects the vendor and
+LLM_MODEL names the model, both independent of any one vendor. The credential
+stays provider-specific (ANTHROPIC_API_KEY, OPENAI_API_KEY, …) because each
+vendor's SDK authenticates with its own key — only the selected provider's key
+needs a value.
 """
 
 from __future__ import annotations
 
-from pydantic import Field
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -29,15 +35,35 @@ class Settings(BaseSettings):
     grpc_port: int = Field(default=9001, validation_alias="AI_GRPC_PORT")
     environment: str = Field(default="development", validation_alias="ENVIRONMENT")
 
-    # Blank key => the service runs in stub mode (no live LLM calls). This lets
-    # the smoke call and tests run fully offline.
+    # Provider-agnostic LLM selection (spec §9). LLM_PROVIDER picks the vendor;
+    # LLM_MODEL names the model. ANTHROPIC_MODEL is still accepted as an alias of
+    # LLM_MODEL for backward compatibility.
+    llm_provider: str = Field(default="anthropic", validation_alias="LLM_PROVIDER")
+    llm_model: str = Field(
+        default="claude-opus-4-8",
+        validation_alias=AliasChoices("LLM_MODEL", "ANTHROPIC_MODEL"),
+    )
+
+    # One credential per provider; only the selected provider's key is required.
+    # A blank key => the service runs in stub mode (no live LLM calls), so the
+    # smoke call and tests run fully offline. Add a field here when wiring a new
+    # provider, and map it in `active_api_key`.
     anthropic_api_key: str = Field(default="", validation_alias="ANTHROPIC_API_KEY")
-    anthropic_model: str = Field(default="claude-opus-4-8", validation_alias="ANTHROPIC_MODEL")
+    openai_api_key: str = Field(default="", validation_alias="OPENAI_API_KEY")
+
+    @property
+    def active_api_key(self) -> str:
+        """Return the API key for the selected provider (empty if unset)."""
+        keys = {
+            "anthropic": self.anthropic_api_key,
+            "openai": self.openai_api_key,
+        }
+        return keys.get(self.llm_provider.lower(), "")
 
     @property
     def mode(self) -> str:
-        """Return "live" when an API key is configured, else "stub"."""
-        return "live" if self.anthropic_api_key else "stub"
+        """Return "live" when the selected provider has a key, else "stub"."""
+        return "live" if self.active_api_key else "stub"
 
 
 def load_settings() -> Settings:
