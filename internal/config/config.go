@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"time"
 )
 
 // Config holds runtime configuration for the Go core backend.
@@ -22,6 +23,11 @@ type Config struct {
 
 	DatabaseURL string
 	RedisURL    string
+
+	// SessionTTL is how long a login session stays valid.
+	SessionTTL time.Duration
+	// InvitationTTL is how long an invitation token stays valid.
+	InvitationTTL time.Duration
 }
 
 // Load reads configuration from the environment, applying defaults.
@@ -30,16 +36,26 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	sessionHours, err := envInt("SESSION_TTL_HOURS", 720) // 30 days
+	if err != nil {
+		return Config{}, err
+	}
+	inviteHours, err := envInt("INVITATION_TTL_HOURS", 168) // 7 days
+	if err != nil {
+		return Config{}, err
+	}
 
 	cfg := Config{
-		Environment:  env("ENVIRONMENT", "development"),
-		Host:         env("API_HOST", "0.0.0.0"),
-		Port:         port,
-		LogLevel:     env("LOG_LEVEL", "info"),
-		LogFormat:    env("LOG_FORMAT", "json"),
-		AIServiceURL: env("AI_SERVICE_URL", "http://localhost:8001"),
-		DatabaseURL:  env("DATABASE_URL", ""),
-		RedisURL:     env("REDIS_URL", ""),
+		Environment:   env("ENVIRONMENT", "development"),
+		Host:          env("API_HOST", "0.0.0.0"),
+		Port:          port,
+		LogLevel:      env("LOG_LEVEL", "info"),
+		LogFormat:     env("LOG_FORMAT", "json"),
+		AIServiceURL:  env("AI_SERVICE_URL", "http://localhost:8001"),
+		DatabaseURL:   env("DATABASE_URL", ""),
+		RedisURL:      env("REDIS_URL", ""),
+		SessionTTL:    time.Duration(sessionHours) * time.Hour,
+		InvitationTTL: time.Duration(inviteHours) * time.Hour,
 	}
 	return cfg, nil
 }
@@ -48,6 +64,10 @@ func Load() (Config, error) {
 func (c Config) Addr() string {
 	return fmt.Sprintf("%s:%d", c.Host, c.Port)
 }
+
+// IsProduction reports whether the service runs in a production environment,
+// used to decide cookie security attributes.
+func (c Config) IsProduction() bool { return c.Environment == "production" }
 
 func env(key, def string) string {
 	if v, ok := os.LookupEnv(key); ok && v != "" {

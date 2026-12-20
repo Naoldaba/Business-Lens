@@ -1,18 +1,8 @@
+import Link from "next/link";
 import { getSession } from "@/lib/auth";
 
-const sections = [
-  "Conversational Analyst",
-  "Dashboard Builder",
-  "Data Catalog",
-  "Metric Explorer",
-  "Reports Center",
-  "Alerts Inbox",
-  "Agent Control Center",
-  "Administration",
-];
-
 export default async function Home() {
-  const { signedIn } = await getSession();
+  const { signedIn, me } = await getSession();
 
   return (
     <main style={{ maxWidth: 880, margin: "0 auto", padding: "64px 24px" }}>
@@ -23,30 +13,30 @@ export default async function Home() {
       </p>
 
       {!signedIn ? (
-        <section
-          style={{
-            marginTop: 32,
-            padding: 24,
-            background: "var(--surface)",
-            border: "1px solid var(--border)",
-            borderRadius: "var(--radius)",
-          }}
-        >
-          <h2 style={{ marginTop: 0 }}>Welcome</h2>
-          <p style={{ color: "var(--text-muted)" }}>
-            Authentication arrives in Phase 1. This is the Phase 0 app shell.
+        <section className="card" style={{ marginTop: 32 }}>
+          <h2 style={{ marginTop: 0 }}>Get started</h2>
+          <p className="muted">
+            Phase 1 delivers the security substrate: organizations, members,
+            roles, and an append-only audit log.
           </p>
+          <div style={{ display: "flex", gap: 12, marginTop: 8 }}>
+            <Link className="btn btn-primary" href="/signup">
+              Create an organization
+            </Link>
+            <Link className="btn" href="/login">
+              Sign in
+            </Link>
+          </div>
         </section>
       ) : (
-        <section style={{ marginTop: 32 }}>
-          <h2>Workspace</h2>
-          <ul>
-            {sections.map((s) => (
-              <li key={s} style={{ color: "var(--text-muted)" }}>
-                {s}
-              </li>
-            ))}
-          </ul>
+        <section className="card" style={{ marginTop: 32 }}>
+          <h2 style={{ marginTop: 0 }}>
+            Signed in to {me?.active_organization?.name ?? "your account"}
+          </h2>
+          <p className="muted">Role: {me?.role ?? "—"}</p>
+          <Link className="btn btn-primary" href="/admin">
+            Go to administration
+          </Link>
         </section>
       )}
 

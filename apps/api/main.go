@@ -1,9 +1,9 @@
 // Command api is the Business Lens Go core backend.
 //
 // Phase 0 scope: health/readiness endpoints, config + structured logging,
-// and the cross-service smoke call to the Python AI service. Later phases add
-// connectors, the SQL safety gate, tenancy, RBAC, and audit (see
-// docs/implementation_plan.md).
+// and the cross-service smoke call to the Python AI service. Phase 1 adds
+// tenancy, authentication, RBAC, and audit (see docs/implementation_plan.md).
+// Later phases add connectors and the SQL safety gate.
 package main
 
 import (
@@ -19,6 +19,8 @@ import (
 	"github.com/business-lens/business-lens/internal/config"
 	"github.com/business-lens/business-lens/internal/httpx"
 	"github.com/business-lens/business-lens/internal/logging"
+	"github.com/business-lens/business-lens/internal/server"
+	"github.com/business-lens/business-lens/internal/store"
 )
 
 func main() {
@@ -37,6 +39,19 @@ func main() {
 
 	ai := aiclient.New(cfg.AIServiceURL)
 
+	// Application database. Phase 1 requires it; fail fast if it is misconfigured.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	st, err := store.New(ctx, cfg.DatabaseURL)
+	if err != nil {
+		logger.Error("database connection failed", "error", err)
+		os.Exit(1)
+	}
+	defer st.Close()
+
+	api := server.New(st, logger, cfg)
+
 	mux := http.NewServeMux()
 
 	// Liveness: the process is up.
@@ -44,24 +59,29 @@ func main() {
 		httpx.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
 
-	// Readiness: dependencies this service needs are reachable. Phase 0
-	// checks only the AI service; DB/Redis checks are added as those land.
+	// Readiness: dependencies this service needs are reachable — the database
+	// and the AI service.
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
+		checks := map[string]string{"database": "ok", "ai_service": "ok"}
+		ready := true
+		if err := st.Ping(r.Context()); err != nil {
+			logger.WarnContext(r.Context(), "readiness: database unreachable", "error", err)
+			checks["database"] = "unreachable"
+			ready = false
+		}
 		if _, err := ai.Ping(r.Context()); err != nil {
 			logger.WarnContext(r.Context(), "readiness: ai service unreachable", "error", err)
-			httpx.JSON(w, http.StatusServiceUnavailable, map[string]any{
-				"status": "degraded",
-				"checks": map[string]string{"ai_service": "unreachable"},
-			})
+			checks["ai_service"] = "unreachable"
+			ready = false
+		}
+		if !ready {
+			httpx.JSON(w, http.StatusServiceUnavailable, map[string]any{"status": "degraded", "checks": checks})
 			return
 		}
-		httpx.JSON(w, http.StatusOK, map[string]any{
-			"status": "ready",
-			"checks": map[string]string{"ai_service": "ok"},
-		})
+		httpx.JSON(w, http.StatusOK, map[string]any{"status": "ready", "checks": checks})
 	})
 
-	// Phase 0 cross-service smoke call: Go -> Python contract in action.
+	// Cross-service smoke call: Go -> Python contract in action.
 	mux.HandleFunc("GET /v1/smoke", func(w http.ResponseWriter, r *http.Request) {
 		res, err := ai.Ping(r.Context())
 		if err != nil {
@@ -77,6 +97,9 @@ func main() {
 		})
 	})
 
+	// Phase 1 API: auth, admin (members/roles/org), and audit.
+	mux.Handle("/v1/", api.Routes())
+
 	handler := httpx.Middleware(logger)(mux)
 
 	srv := &http.Server{
@@ -85,10 +108,7 @@ func main() {
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
-	// Graceful shutdown on SIGINT/SIGTERM.
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
+	// Graceful shutdown on SIGINT/SIGTERM (ctx/stop created above).
 	go func() {
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			logger.Error("http server failed", "error", err)

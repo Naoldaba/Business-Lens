@@ -1,10 +1,10 @@
 # Build stage
 FROM golang:1.22-alpine AS build
+ENV GOTOOLCHAIN=local
 WORKDIR /src
 # Copy module files first for better layer caching.
-COPY go.mod ./
-# (No go.sum yet: Phase 0 Go code is stdlib-only.)
-RUN go mod download || true
+COPY go.mod go.sum ./
+RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 go build -o /out/api ./apps/api
 

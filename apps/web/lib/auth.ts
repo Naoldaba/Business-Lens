@@ -1,14 +1,10 @@
-import { cookies } from "next/headers";
+import { getMe, type Me } from "@/lib/api";
 
 /**
- * Auth-aware routing stub (Phase 0).
- *
- * Real authentication (OIDC / JWT sessions) lands in Phase 1. For now this
- * reads a session cookie so the layout can branch on signed-in vs signed-out
- * without committing to an auth provider yet.
+ * Session helpers for server components. Phase 1 resolves the real session by
+ * calling the Go API's /v1/me with the forwarded session cookie.
  */
-export async function getSession(): Promise<{ signedIn: boolean }> {
-  const store = await cookies();
-  const token = store.get("bl_session")?.value;
-  return { signedIn: Boolean(token) };
+export async function getSession(): Promise<{ signedIn: boolean; me: Me | null }> {
+  const me = await getMe();
+  return { signedIn: me !== null, me };
 }
