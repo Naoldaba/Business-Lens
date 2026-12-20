@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 import { api } from "@/lib/client";
 
 export default function LoginPage() {
@@ -30,9 +31,13 @@ export default function LoginPage() {
   }
 
   return (
-    <main style={{ maxWidth: 420, margin: "0 auto", padding: "80px 24px" }}>
-      <h1 style={{ fontSize: 28 }}>Sign in</h1>
-      <form className="card" onSubmit={onSubmit} style={{ marginTop: 24 }}>
+    <main className="auth-wrap">
+      <div className="auth-brand">
+        <Image src="/logo.png" alt="Business Lens" width={44} height={44} />
+        <span style={{ fontSize: 20, fontWeight: 700 }}>Business Lens</span>
+      </div>
+      <form className="card auth-card" onSubmit={onSubmit}>
+        <h1 style={{ marginTop: 0, fontSize: 22 }}>Sign in</h1>
         <div className="field">
           <label htmlFor="email">Email</label>
           <input
@@ -61,10 +66,10 @@ export default function LoginPage() {
         <button className="btn btn-primary" type="submit" disabled={busy}>
           {busy ? "Signing in…" : "Sign in"}
         </button>
+        <p className="muted" style={{ marginBottom: 0, marginTop: 16, fontSize: 14 }}>
+          New here? <Link href="/signup">Create an organization</Link>
+        </p>
       </form>
-      <p className="muted" style={{ marginTop: 16, fontSize: 14 }}>
-        New here? <Link href="/signup">Create an organization</Link>
-      </p>
     </main>
   );
 }

@@ -4,10 +4,17 @@ version = "0.0.0"
 description = "Business Lens AI service: LLM orchestration, NL->SQL, forecasting, anomaly detection, evals."
 requires-python = ">=3.11"
 dependencies = [
+    "pydantic>=2.9",
+    "pydantic-settings>=2.5",
+    "anthropic>=0.40",
+    # gRPC is the interservice transport (the Go backend calls this service).
+    "grpcio>=1.67",
+    "grpcio-health-checking>=1.67",
+    "protobuf>=5.28",
+    # FastAPI/uvicorn are retained only for an optional local HTTP liveness
+    # endpoint; the interservice contract is gRPC.
     "fastapi>=0.115",
     "uvicorn[standard]>=0.32",
-    "pydantic>=2.9",
-    "anthropic>=0.40",
 ]
 
 [dependency-groups]
@@ -16,11 +23,17 @@ dev = [
     "httpx>=0.27",
     "ruff>=0.7",
     "mypy>=1.13",
+    # Code generation for the proto contract (see proto/generate.sh).
+    "grpcio-tools>=1.67",
+    # Typing for the google.protobuf imports in the generated stubs.
+    "types-protobuf>=5.28",
 ]
 
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+# Generated gRPC stubs are not ours to lint.
+extend-exclude = ["app/pb"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
@@ -28,6 +41,19 @@ select = ["E", "F", "I", "UP", "B"]
 [tool.mypy]
 python_version = "3.11"
 strict = true
+# Generated gRPC stubs are not ours to type-check (match / and \ separators).
+exclude = '(^|[\\/])app[\\/]pb[\\/]'
+
+[[tool.mypy.overrides]]
+# Generated stubs and the grpc runtime are not strictly typed.
+module = ["app.pb.*", "grpc.*", "grpc_health.*"]
+ignore_missing_imports = true
+follow_imports = "skip"
+
+[[tool.mypy.overrides]]
+# The servicer subclasses a generated base that resolves to Any.
+module = ["app.service"]
+disallow_subclassing_any = false
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

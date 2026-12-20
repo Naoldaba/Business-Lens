@@ -52,9 +52,16 @@ export async function serverFetch(
   });
 }
 
-/** getMe returns the signed-in caller, or null when unauthenticated. */
+/**
+ * getMe returns the signed-in caller, or null when unauthenticated or when the
+ * API is unreachable (so public pages still render if the backend is down).
+ */
 export async function getMe(): Promise<Me | null> {
-  const res = await serverFetch("/v1/me");
-  if (res.status === 200) return (await res.json()) as Me;
-  return null;
+  try {
+    const res = await serverFetch("/v1/me");
+    if (res.status === 200) return (await res.json()) as Me;
+    return null;
+  } catch {
+    return null;
+  }
 }

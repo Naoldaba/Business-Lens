@@ -1,0 +1,111 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import Icon, { type IconName } from "@/components/Icon";
+import SignOutButton from "@/components/SignOutButton";
+import type { Me } from "@/lib/api";
+
+interface NavItem {
+  label: string;
+  href?: string;
+  icon: IconName;
+  soon?: boolean;
+  count?: number;
+}
+
+// Mirrors the Figma navigation (docs/figma): a WORKSPACE section for the product
+// surfaces (landing in later phases) and a GOVERNANCE section for what Phase 1
+// ships. Items without an href are placeholders for upcoming phases.
+const workspace: NavItem[] = [
+  { label: "AI Data Analyst", icon: "analyst", soon: true },
+  { label: "Dashboards", icon: "dashboard", soon: true },
+  { label: "Data Sources", icon: "data", soon: true },
+  { label: "Metric Catalog", icon: "metric", soon: true },
+];
+
+const governance: NavItem[] = [
+  { label: "Members", href: "/admin/members", icon: "members" },
+  { label: "Roles", href: "/admin/roles", icon: "roles" },
+  { label: "Alerts", icon: "alerts", soon: true },
+  { label: "Audit Log", href: "/admin/audit", icon: "audit" },
+  { label: "Organization", href: "/admin/settings", icon: "org" },
+];
+
+function initials(me: Me): string {
+  const base = me.user.name?.trim() || me.user.email;
+  const parts = base.split(/[\s@._-]+/).filter(Boolean);
+  return (parts[0]?.[0] ?? "?").concat(parts[1]?.[0] ?? "").toUpperCase();
+}
+
+function NavRow({ item, pathname }: { item: NavItem; pathname: string }) {
+  const content = (
+    <>
+      <Icon name={item.icon} />
+      <span className="nav-grow">{item.label}</span>
+      {item.soon && <span className="soon">soon</span>}
+      {item.count !== undefined && <span className="count">{item.count}</span>}
+    </>
+  );
+  if (!item.href) {
+    return (
+      <span className="nav-item disabled" aria-disabled="true">
+        {content}
+      </span>
+    );
+  }
+  const active = pathname === item.href || pathname.startsWith(item.href + "/");
+  return (
+    <Link href={item.href} className={`nav-item${active ? " active" : ""}`}>
+      {content}
+    </Link>
+  );
+}
+
+export default function Sidebar({ me }: { me: Me }) {
+  const pathname = usePathname();
+  return (
+    <aside className="sidebar">
+      <Link href="/admin" className="brand" style={{ textDecoration: "none", color: "inherit" }}>
+        <Image src="/logo.png" alt="Business Lens" width={34} height={34} />
+        <span>
+          <span className="brand-name" style={{ display: "block" }}>
+            Business Lens
+          </span>
+          <span className="brand-org">{me.active_organization?.name ?? "No organization"}</span>
+        </span>
+      </Link>
+
+      <div className="nav-section">Workspace</div>
+      <nav className="nav">
+        {workspace.map((item) => (
+          <NavRow key={item.label} item={item} pathname={pathname} />
+        ))}
+      </nav>
+
+      <div className="nav-section">Governance</div>
+      <nav className="nav">
+        {governance.map((item) => (
+          <NavRow key={item.label} item={item} pathname={pathname} />
+        ))}
+      </nav>
+
+      <div className="sidebar-footer">
+        <span className="badge badge-green">
+          <span className="dot" /> Read-only enforced
+        </span>
+        <div className="user-chip">
+          <span className="avatar">{initials(me)}</span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span className="u-name" style={{ display: "block" }}>
+              {me.user.name || me.user.email}
+            </span>
+            <span className="u-role">{me.role ?? "member"}</span>
+          </span>
+        </div>
+        <SignOutButton />
+      </div>
+    </aside>
+  );
+}

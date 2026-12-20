@@ -11,6 +11,7 @@ RUN uv sync --no-dev || uv sync
 
 COPY . .
 
-EXPOSE 8001
+# gRPC interservice endpoint (the Go backend calls this).
+EXPOSE 9001
 # uv run ensures the project's virtualenv is used.
-CMD ["uv", "run", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8001"]
+CMD ["uv", "run", "python", "-m", "app.server"]

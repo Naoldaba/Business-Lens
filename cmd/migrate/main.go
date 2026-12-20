@@ -10,10 +10,13 @@ import (
 	"os"
 	"time"
 
+	"github.com/business-lens/business-lens/internal/config"
 	"github.com/business-lens/business-lens/internal/migrate"
 )
 
 func main() {
+	config.LoadDotenv()
+
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
 		log.Fatal("migrate: DATABASE_URL is required")

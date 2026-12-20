@@ -1,5 +1,6 @@
 import { getSession } from "@/lib/auth";
 import { serverFetch } from "@/lib/api";
+import PageHeader from "@/components/PageHeader";
 import MembersClient, {
   type Member,
   type Invitation,
@@ -12,8 +13,8 @@ export default async function MembersPage() {
   const membersRes = await serverFetch("/v1/members");
   if (membersRes.status === 403) {
     return (
-      <div>
-        <h1 style={{ marginTop: 0 }}>Members</h1>
+      <div className="page">
+        <PageHeader title="Members" />
         <p className="muted">Your role does not permit viewing the member list.</p>
       </div>
     );

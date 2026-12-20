@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 import { api } from "@/lib/client";
 
 export default function SignupPage() {
@@ -39,13 +40,17 @@ export default function SignupPage() {
   }
 
   return (
-    <main style={{ maxWidth: 460, margin: "0 auto", padding: "64px 24px" }}>
-      <h1 style={{ fontSize: 28 }}>Create your organization</h1>
-      <p className="muted" style={{ marginTop: 0 }}>
-        You become the first administrator. Read-only data access and approval
-        gates come later — this just sets up your workspace.
-      </p>
-      <form className="card" onSubmit={onSubmit} style={{ marginTop: 16 }}>
+    <main className="auth-wrap">
+      <div className="auth-brand">
+        <Image src="/logo.png" alt="Business Lens" width={44} height={44} />
+        <span style={{ fontSize: 20, fontWeight: 700 }}>Business Lens</span>
+      </div>
+      <form className="card auth-card" onSubmit={onSubmit} style={{ maxWidth: 460 }}>
+        <h1 style={{ marginTop: 0, fontSize: 22 }}>Create your organization</h1>
+        <p className="muted" style={{ marginTop: 0 }}>
+          You become the first administrator. Data access is read-only and
+          consequential actions are approval-gated.
+        </p>
         <div className="field">
           <label htmlFor="org">Organization name</label>
           <input id="org" className="input" value={form.organization_name} onChange={set("organization_name")} required />
@@ -66,10 +71,10 @@ export default function SignupPage() {
         <button className="btn btn-primary" type="submit" disabled={busy}>
           {busy ? "Creating…" : "Create organization"}
         </button>
+        <p className="muted" style={{ marginBottom: 0, marginTop: 16, fontSize: 14 }}>
+          Already have an account? <Link href="/login">Sign in</Link>
+        </p>
       </form>
-      <p className="muted" style={{ marginTop: 16, fontSize: 14 }}>
-        Already have an account? <Link href="/login">Sign in</Link>
-      </p>
     </main>
   );
 }

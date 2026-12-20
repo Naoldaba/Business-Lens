@@ -55,12 +55,24 @@ services:
       dockerfile: Dockerfile
     environment:
       AI_HOST: 0.0.0.0
-      AI_PORT: "8001"
+      AI_GRPC_PORT: "9001"
       ENVIRONMENT: ${ENVIRONMENT:-development}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-opus-4-8}
     ports:
-      - "8001:8001"
+      # Host 9090 -> container 9001 (host 9001 is taken by the MinIO console).
+      - "9090:9001"
+    healthcheck:
+      # gRPC health check against the AIService.
+      test:
+        - CMD-SHELL
+        - >-
+          uv run python -c "import grpc; from grpc_health.v1 import health_pb2,
+          health_pb2_grpc; health_pb2_grpc.HealthStub(grpc.insecure_channel('localhost:9001'))
+          .Check(health_pb2.HealthCheckRequest(service='businesslens.v1.AIService'))"
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   # One-shot migration runner. Connects as the DB owner so the tables it
   # creates inherit the default privileges granted to bl_app, then exits.
@@ -85,7 +97,7 @@ services:
       API_PORT: "8080"
       ENVIRONMENT: ${ENVIRONMENT:-development}
       LOG_FORMAT: ${LOG_FORMAT:-json}
-      AI_SERVICE_URL: http://ai:8001
+      AI_GRPC_ADDR: ai:9001
       # The API connects as the least-privilege bl_app role so Row-Level
       # Security is enforced (the superuser owner would bypass it).
       DATABASE_URL: postgres://bl_app:${APP_DB_PASSWORD:-app_change_me_in_dev}@postgres:5432/${POSTGRES_DB:-business_lens}?sslmode=disable
@@ -98,7 +110,7 @@ services:
       redis:
         condition: service_healthy
       ai:
-        condition: service_started
+        condition: service_healthy
       migrate:
         condition: service_completed_successfully
 

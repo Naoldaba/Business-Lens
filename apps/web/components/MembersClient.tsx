@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/client";
+import PageHeader from "@/components/PageHeader";
 import type { Role } from "@/lib/api";
 
 export interface Member {
@@ -85,8 +86,11 @@ export default function MembersClient({
   }
 
   return (
-    <div>
-      <h1 style={{ marginTop: 0 }}>Members</h1>
+    <div className="page">
+      <PageHeader
+        title="Members"
+        subtitle="People in this organization and their roles. Role changes take effect on the member's next request."
+      />
       {error && <p className="error">{error}</p>}
 
       <div className="card" style={{ padding: 0, overflow: "hidden" }}>

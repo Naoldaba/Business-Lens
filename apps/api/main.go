@@ -34,10 +34,15 @@ func main() {
 	logger.Info("starting api",
 		"environment", cfg.Environment,
 		"addr", cfg.Addr(),
-		"ai_service_url", cfg.AIServiceURL,
+		"ai_grpc_addr", cfg.AIGRPCAddr,
 	)
 
-	ai := aiclient.New(cfg.AIServiceURL)
+	ai, err := aiclient.New(cfg.AIGRPCAddr)
+	if err != nil {
+		logger.Error("ai client init failed", "error", err)
+		os.Exit(1)
+	}
+	defer ai.Close()
 
 	// Application database. Phase 1 requires it; fail fast if it is misconfigured.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

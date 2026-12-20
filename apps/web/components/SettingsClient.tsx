@@ -52,7 +52,7 @@ export default function SettingsClient({
         <code className="muted">{slug}</code>
       </div>
       {error && <p className="error">{error}</p>}
-      {status && <p style={{ color: "var(--ok)", fontSize: 14 }}>{status}</p>}
+      {status && <p className="ok">{status}</p>}
       {canManage ? (
         <button className="btn btn-primary" type="submit">
           Save changes

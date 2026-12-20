@@ -10,16 +10,35 @@ import (
 	"os"
 	"strconv"
 	"time"
+
+	"github.com/joho/godotenv"
 )
+
+// LoadDotenv loads environment variables from a .env file into the process
+// environment, so configuration lives in .env rather than being hardcoded.
+// Values already set in the real environment win (godotenv does not override
+// them), and a missing .env is not an error — in Docker and CI the environment
+// is populated directly. It looks for .env in the working directory and walks up
+// a few parents so it works whether a service is run from the repo root or its
+// own app directory.
+func LoadDotenv() {
+	candidates := []string{".env", "../.env", "../../.env"}
+	for _, path := range candidates {
+		if _, err := os.Stat(path); err == nil {
+			_ = godotenv.Load(path)
+			return
+		}
+	}
+}
 
 // Config holds runtime configuration for the Go core backend.
 type Config struct {
-	Environment  string // development | staging | production
-	Host         string
-	Port         int
-	LogLevel     string // debug | info | warn | error
-	LogFormat    string // json | text
-	AIServiceURL string // base URL of the Python AI service
+	Environment string // development | staging | production
+	Host        string
+	Port        int
+	LogLevel    string // debug | info | warn | error
+	LogFormat   string // json | text
+	AIGRPCAddr  string // host:port of the Python AI service's gRPC endpoint
 
 	DatabaseURL string
 	RedisURL    string
@@ -30,8 +49,11 @@ type Config struct {
 	InvitationTTL time.Duration
 }
 
-// Load reads configuration from the environment, applying defaults.
+// Load reads configuration from a .env file (if present) and the environment,
+// applying defaults for anything unset.
 func Load() (Config, error) {
+	LoadDotenv()
+
 	port, err := envInt("API_PORT", 8080)
 	if err != nil {
 		return Config{}, err
@@ -51,7 +73,7 @@ func Load() (Config, error) {
 		Port:          port,
 		LogLevel:      env("LOG_LEVEL", "info"),
 		LogFormat:     env("LOG_FORMAT", "json"),
-		AIServiceURL:  env("AI_SERVICE_URL", "http://localhost:8001"),
+		AIGRPCAddr:    env("AI_GRPC_ADDR", "localhost:9001"),
 		DatabaseURL:   env("DATABASE_URL", ""),
 		RedisURL:      env("REDIS_URL", ""),
 		SessionTTL:    time.Duration(sessionHours) * time.Hour,

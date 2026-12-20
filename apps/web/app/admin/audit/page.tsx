@@ -1,4 +1,5 @@
 import { serverFetch } from "@/lib/api";
+import PageHeader from "@/components/PageHeader";
 
 interface AuditEntry {
   id: number;
@@ -13,8 +14,8 @@ export default async function AuditPage() {
   const res = await serverFetch("/v1/audit?limit=100");
   if (res.status === 403) {
     return (
-      <div>
-        <h1 style={{ marginTop: 0 }}>Audit log</h1>
+      <div className="page">
+        <PageHeader title="Audit log" />
         <p className="muted">Your role does not permit viewing the audit log.</p>
       </div>
     );
@@ -23,11 +24,11 @@ export default async function AuditPage() {
     res.status === 200 ? ((await res.json()).entries ?? []) : [];
 
   return (
-    <div>
-      <h1 style={{ marginTop: 0 }}>Audit log</h1>
-      <p className="muted">
-        Append-only record of privileged actions in this organization.
-      </p>
+    <div className="page">
+      <PageHeader
+        title="Audit log"
+        subtitle="Append-only record of privileged actions in this organization."
+      />
       <div className="card" style={{ padding: 0, overflow: "hidden" }}>
         <table className="data">
           <thead>
@@ -49,9 +50,9 @@ export default async function AuditPage() {
                 <tr key={e.id}>
                   <td className="muted">{new Date(e.created_at).toLocaleString()}</td>
                   <td>
-                    <span className="badge">{e.action}</span>
+                    <span className="badge badge-green">{e.action}</span>
                   </td>
-                  <td className="muted">
+                  <td className="muted mono">
                     {e.resource_type}
                     {e.resource_id ? ` · ${e.resource_id.slice(0, 8)}` : ""}
                   </td>

@@ -13,11 +13,12 @@ insights, forecasts, reports, and approval-gated actions.
 | Service | Path | Stack | Owns |
 |---|---|---|---|
 | Core backend | `apps/api` | Go | Connectors, read-only query execution, SQL safety gate, tenancy, RBAC, audit, workers. |
-| AI service | `apps/ai` | Python / FastAPI | LLM orchestration, NL→SQL, forecasting, anomaly detection, evals. |
+| AI service | `apps/ai` | Python / gRPC | LLM orchestration, NL→SQL, forecasting, anomaly detection, evals. |
 | Frontend | `apps/web` | Next.js / TypeScript | UI: analyst, dashboards, catalog, metrics, reports, alerts, agents, admin. |
 
-The two backends communicate over HTTP/JSON — the contract lives in
-[`proto/README.md`](proto/README.md). Business data stays in the Go plane.
+The two backends communicate over **gRPC** — the contract lives in
+[`proto/`](proto/README.md) (generated stubs are committed). Business data stays
+in the Go plane.
 
 ## Current status
 
@@ -58,18 +59,18 @@ cp .env.example .env            # fill in values; leave ANTHROPIC_API_KEY blank 
 ```bash
 docker compose -f infra/docker-compose.yml up --build
 # API      -> http://localhost:8080
-# AI       -> http://localhost:8001
+# AI       -> grpc://localhost:9090  (container port 9001)
 # Web      -> http://localhost:3000
-# MinIO UI -> http://localhost:9001
+# MinIO    -> http://localhost:9000 (S3 API), http://localhost:9001 (console)
 ```
 
 ### 3. Or run services individually
 ```bash
-# AI service (apps/ai)
-cd apps/ai && uv sync && uv run uvicorn app.main:app --port 8001
+# AI service (apps/ai) — gRPC server on :9001
+cd apps/ai && uv sync && uv run python -m app.server
 
-# Go API (repo root), pointed at the AI service
-AI_SERVICE_URL=http://localhost:8001 go run ./apps/api
+# Go API (repo root), pointed at the AI service's gRPC endpoint
+AI_GRPC_ADDR=localhost:9001 go run ./apps/api
 
 # Frontend (apps/web)
 cd apps/web && npm install && npm run dev

@@ -1,35 +1,48 @@
-// Package aiclient is the Go backend's client for the Python AI service.
+// Package aiclient is the Go backend's gRPC client for the Python AI service.
 //
-// It implements the Go <-> Python contract documented in proto/README.md.
-// Phase 0 exercises only the /v1/ping endpoint (the cross-service smoke call);
-// Phase 4 adds the analysis endpoints.
+// It implements the Go <-> Python contract in proto/businesslens/v1/ai.proto.
+// Phase 0/1 exercise only Ping (the cross-service smoke call and readiness
+// probe); Phase 4 adds the analysis RPCs.
 package aiclient
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"net/http"
 	"time"
 
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/metadata"
+
 	"github.com/business-lens/business-lens/internal/logging"
+	aiv1 "github.com/business-lens/business-lens/proto/gen/go/businesslens/v1"
 )
 
-// Client talks to the Python AI service over HTTP/JSON.
+// correlationMetadataKey carries the request correlation id across the gRPC
+// boundary, mirroring the HTTP X-Correlation-ID header (spec §9).
+const correlationMetadataKey = "x-correlation-id"
+
+// Client talks to the Python AI service over gRPC.
 type Client struct {
-	baseURL string
-	http    *http.Client
+	conn *grpc.ClientConn
+	svc  aiv1.AIServiceClient
 }
 
-// New returns a Client for the AI service at baseURL.
-func New(baseURL string) *Client {
-	return &Client{
-		baseURL: baseURL,
-		http:    &http.Client{Timeout: 10 * time.Second},
+// New returns a Client for the AI service at addr (host:port). The underlying
+// connection is lazy, so this does not fail when the AI service is down —
+// calls do.
+func New(addr string) (*Client, error) {
+	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		return nil, fmt.Errorf("aiclient: dial %q: %w", addr, err)
 	}
+	return &Client{conn: conn, svc: aiv1.NewAIServiceClient(conn)}, nil
 }
 
-// PingResult is the response from the AI service health/ping endpoint.
+// Close releases the gRPC connection.
+func (c *Client) Close() error { return c.conn.Close() }
+
+// PingResult is the response from the AI service's Ping RPC.
 type PingResult struct {
 	Service string `json:"service"`
 	Status  string `json:"status"`
@@ -37,30 +50,23 @@ type PingResult struct {
 	Mode    string `json:"mode"` // "live" | "stub"
 }
 
-// Ping calls the AI service /v1/ping endpoint. This is the Phase 0
-// cross-service smoke call that proves the Go <-> Python contract works.
+// Ping calls the AI service Ping RPC. This proves the Go <-> Python gRPC
+// contract works and backs the readiness probe.
 func (c *Client) Ping(ctx context.Context) (PingResult, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/v1/ping", nil)
-	if err != nil {
-		return PingResult{}, fmt.Errorf("aiclient: build request: %w", err)
-	}
 	if cid := logging.CorrelationID(ctx); cid != "" {
-		req.Header.Set("X-Correlation-ID", cid)
+		ctx = metadata.AppendToOutgoingContext(ctx, correlationMetadataKey, cid)
 	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
 
-	resp, err := c.http.Do(req)
+	resp, err := c.svc.Ping(ctx, &aiv1.PingRequest{})
 	if err != nil {
-		return PingResult{}, fmt.Errorf("aiclient: call ai service: %w", err)
+		return PingResult{}, fmt.Errorf("aiclient: ping: %w", err)
 	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return PingResult{}, fmt.Errorf("aiclient: ai service returned status %d", resp.StatusCode)
-	}
-
-	var out PingResult
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		return PingResult{}, fmt.Errorf("aiclient: decode response: %w", err)
-	}
-	return out, nil
+	return PingResult{
+		Service: resp.GetService(),
+		Status:  resp.GetStatus(),
+		Model:   resp.GetModel(),
+		Mode:    resp.GetMode(),
+	}, nil
 }

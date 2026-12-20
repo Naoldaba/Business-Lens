@@ -2,7 +2,17 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import Image from "next/image";
 import { api } from "@/lib/client";
+
+function Brand() {
+  return (
+    <div className="auth-brand">
+      <Image src="/logo.png" alt="Business Lens" width={44} height={44} />
+      <span style={{ fontSize: 20, fontWeight: 700 }}>Business Lens</span>
+    </div>
+  );
+}
 
 interface Preview {
   email: string;
@@ -54,28 +64,33 @@ function InviteInner() {
 
   if (loadError) {
     return (
-      <main style={{ maxWidth: 420, margin: "0 auto", padding: "80px 24px" }}>
-        <h1 style={{ fontSize: 24 }}>Invitation</h1>
-        <p className="error">{loadError}</p>
+      <main className="auth-wrap">
+        <Brand />
+        <div className="card auth-card">
+          <h1 style={{ marginTop: 0, fontSize: 22 }}>Invitation</h1>
+          <p className="error">{loadError}</p>
+        </div>
       </main>
     );
   }
   if (!preview) {
     return (
-      <main style={{ maxWidth: 420, margin: "0 auto", padding: "80px 24px" }}>
+      <main className="auth-wrap">
+        <Brand />
         <p className="muted">Loading invitation…</p>
       </main>
     );
   }
 
   return (
-    <main style={{ maxWidth: 420, margin: "0 auto", padding: "64px 24px" }}>
-      <h1 style={{ fontSize: 24 }}>Accept invitation</h1>
-      <p className="muted">
-        You were invited as <strong>{preview.email}</strong> with the{" "}
-        <span className="badge">{preview.role}</span> role.
-      </p>
-      <form className="card" onSubmit={onSubmit} style={{ marginTop: 16 }}>
+    <main className="auth-wrap">
+      <Brand />
+      <form className="card auth-card" onSubmit={onSubmit}>
+        <h1 style={{ marginTop: 0, fontSize: 22 }}>Accept invitation</h1>
+        <p className="muted" style={{ marginTop: 0 }}>
+          You were invited as <strong>{preview.email}</strong> with the{" "}
+          <span className="badge badge-green">{preview.role}</span> role.
+        </p>
         {preview.account_exists ? (
           <p className="muted" style={{ marginTop: 0 }}>
             An account already exists for this email. Accepting adds this

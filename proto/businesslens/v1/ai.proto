@@ -1,0 +1,29 @@
+syntax = "proto3";
+
+// Package businesslens.v1 is the versioned contract between the Go core backend
+// (apps/api) and the Python AI service (apps/ai). A breaking change gets a new
+// version package (v2, ...). Business rows never cross this boundary: the AI
+// service works with schema/metric metadata and SQL strings, not result data
+// (see docs/implementation_plan.md).
+package businesslens.v1;
+
+option go_package = "github.com/business-lens/business-lens/proto/gen/go/businesslens/v1;businesslensv1";
+
+// AIService is the interservice API the Python AI service exposes over gRPC.
+// Phase 0/1 define only Ping (identity + readiness, used by the Go backend's
+// smoke call and readiness probe). Phase 4 adds the analysis RPCs.
+service AIService {
+  // Ping returns the AI service's identity and mode. It is the cross-service
+  // health/smoke call.
+  rpc Ping(PingRequest) returns (PingResponse);
+}
+
+message PingRequest {}
+
+message PingResponse {
+  string service = 1;
+  string status = 2;
+  string model = 3;
+  // "live" when an API key is configured, else "stub" (offline).
+  string mode = 4;
+}

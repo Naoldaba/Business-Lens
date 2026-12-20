@@ -1,50 +1,57 @@
-# Go ↔ Python service contract
+# Go ↔ Python service contract (gRPC)
 
 The Go core backend (`apps/api`) and the Python AI service (`apps/ai`)
-communicate over **HTTP/JSON**. This directory is the source of truth for that
-contract. Both sides must stay in sync with what is documented here; a breaking
-change gets a new version prefix (`/v1`, `/v2`, …).
+communicate over **gRPC**. The `.proto` files here are the source of truth; a
+breaking change gets a new version package (`businesslens.v2`, …).
 
-> Phase 0 defines only the health/ping contract — the cross-service smoke call.
-> Phase 4 adds the analysis endpoints (`/v1/analyze`, `/v1/clarify`), which keep
-> business rows in the Go plane: the AI service receives schema + metric
-> metadata and returns query intent / SQL, not result data (see
+> Phase 0/1 define only `AIService.Ping` — identity + readiness, used by the Go
+> backend's `/v1/smoke` endpoint and readiness probe. Phase 4 adds the analysis
+> RPCs, which keep business rows in the Go plane: the AI service receives
+> schema + metric metadata and returns query intent / SQL, not result data (see
 > `docs/implementation_plan.md`, Phase 4).
+
+## Files
+
+```
+proto/businesslens/v1/ai.proto   the contract
+proto/gen/go/...                  generated Go stubs (committed)
+apps/ai/app/pb/...                generated Python stubs (committed)
+proto/generate.sh                 regenerates both from the .proto
+```
+
+Generated code is **committed**, so building either service needs no `protoc`.
+Regenerate after editing a `.proto`:
+
+```bash
+bash proto/generate.sh
+```
+Requires `protoc`, the Go plugins (`protoc-gen-go`, `protoc-gen-go-grpc`), and
+the `grpcio-tools` dev dependency of `apps/ai`.
+
+## Service
+
+`AIService` (package `businesslens.v1`), served by `apps/ai` on `AI_GRPC_PORT`
+(default 9001):
+
+- `rpc Ping(PingRequest) returns (PingResponse)` — `PingResponse{ service,
+  status, model, mode }`, where `mode` is `"live"` when `ANTHROPIC_API_KEY` is
+  set, else `"stub"` (offline).
+
+A standard **gRPC health service** (`grpc.health.v1.Health`) is also registered
+for liveness/readiness probes, under service name `businesslens.v1.AIService`.
 
 ## Correlation
 
-Every request carries an `X-Correlation-ID` header. The Go backend generates it
-(or reuses an inbound one) and forwards it on every call to the AI service so a
+Every call carries an `x-correlation-id` gRPC metadata entry. The Go backend
+generates it (or reuses an inbound HTTP `X-Correlation-ID`) and forwards it so a
 single user action is traceable across both services (spec §9).
 
-## Endpoints (AI service, served by `apps/ai`)
+## Clients
 
-### `GET /healthz`
-Liveness. Returns `200 {"status": "ok"}`.
+- **Go:** `internal/aiclient` wraps the generated `AIServiceClient`
+  (`PingResult` is the Go-facing type). Connects to `AI_GRPC_ADDR`.
+- **Python:** `apps/ai/app/service.py` implements the servicer; `app/server.py`
+  serves it.
 
-### `GET /v1/ping`
-Readiness + identity. Used by the Go backend's `GET /v1/smoke`.
-
-Response `200`:
-```json
-{
-  "service": "business-lens-ai",
-  "status": "ok",
-  "model": "claude-opus-4-8",
-  "mode": "stub"
-}
-```
-- `mode` is `"live"` when `ANTHROPIC_API_KEY` is set, else `"stub"` (offline).
-
-## Go client
-
-`internal/aiclient` is the Go client for this contract. The matching Go type is
-`aiclient.PingResult`. When you change the contract here, update both
-`internal/aiclient` and the AI service's Pydantic models in the same change.
-
-## Why HTTP/JSON (not gRPC) in Phase 0
-
-HTTP/JSON needs no code-generation toolchain (`protoc`), so the skeleton builds
-and runs offline on a fresh checkout. If high-throughput or streaming
-internal calls later justify it, migrate to gRPC and keep this document as the
-record of the contract shape.
+When you change the contract, edit the `.proto`, run `proto/generate.sh`, and
+update both clients in the same change.
