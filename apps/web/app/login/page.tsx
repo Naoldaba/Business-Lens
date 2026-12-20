@@ -3,14 +3,16 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import Image from "next/image";
 import { api } from "@/lib/client";
+import AuthLayout from "@/components/AuthLayout";
+import PasswordInput from "@/components/PasswordInput";
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [showReset, setShowReset] = useState(false);
   const [busy, setBusy] = useState(false);
 
   async function onSubmit(e: React.FormEvent) {
@@ -31,45 +33,78 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="auth-wrap">
-      <div className="auth-brand">
-        <Image src="/logo.png" alt="Business Lens" width={44} height={44} />
-        <span style={{ fontSize: 20, fontWeight: 700 }}>Business Lens</span>
+    <AuthLayout
+      topPrompt="New to Business Lens?"
+      topCta="Create organization"
+      topCtaHref="/signup"
+      footerNote="Session-based auth"
+    >
+      <div className="panel-eyebrow">
+        <span className="eb-main">Workspace sign in</span>
       </div>
-      <form className="card auth-card" onSubmit={onSubmit}>
-        <h1 style={{ marginTop: 0, fontSize: 22 }}>Sign in</h1>
+      <h2 className="panel-title">Welcome back</h2>
+      <p className="panel-lead">
+        Sign in to your organization workspace with SSO or your work email.
+      </p>
+
+      <div className="sso-row">
+        <button type="button" className="btn sso-btn" disabled title="SSO sign-in is coming soon">
+          Google SSO
+        </button>
+        <button type="button" className="btn sso-btn" disabled title="SSO sign-in is coming soon">
+          Microsoft SSO
+        </button>
+      </div>
+      <div className="or-sep">or with email</div>
+
+      <form onSubmit={onSubmit}>
         <div className="field">
-          <label htmlFor="email">Email</label>
+          <label htmlFor="email">Work email</label>
           <input
             id="email"
             className="input"
             type="email"
             autoComplete="email"
+            placeholder="you@company.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
           />
         </div>
         <div className="field">
-          <label htmlFor="password">Password</label>
-          <input
+          <div className="field-row">
+            <label htmlFor="password">Password</label>
+            <button
+              type="button"
+              className="link-btn link-sm"
+              onClick={() => setShowReset((s) => !s)}
+            >
+              Forgot password?
+            </button>
+          </div>
+          <PasswordInput
             id="password"
-            className="input"
-            type="password"
-            autoComplete="current-password"
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
+            onChange={setPassword}
+            autoComplete="current-password"
           />
+          {showReset && (
+            <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>
+              Self-service reset isn&apos;t available yet — ask a workspace admin
+              to reset your password.
+            </p>
+          )}
         </div>
         {error && <p className="error">{error}</p>}
-        <button className="btn btn-primary" type="submit" disabled={busy}>
-          {busy ? "Signing in…" : "Sign in"}
+        <button className="btn btn-primary btn-block" type="submit" disabled={busy}>
+          {busy ? "Signing in…" : "Sign in →"}
         </button>
-        <p className="muted" style={{ marginBottom: 0, marginTop: 16, fontSize: 14 }}>
-          New here? <Link href="/signup">Create an organization</Link>
-        </p>
       </form>
-    </main>
+
+      <div className="panel-foot">
+        <span>Need a workspace?</span>
+        <Link href="/signup">Create an organization</Link>
+      </div>
+    </AuthLayout>
   );
 }

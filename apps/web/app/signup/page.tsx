@@ -3,32 +3,47 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import Image from "next/image";
 import { api } from "@/lib/client";
+import AuthLayout from "@/components/AuthLayout";
+import PasswordInput from "@/components/PasswordInput";
+
+/** Turn an email local-part into a reasonable default display name. */
+function nameFromEmail(email: string): string {
+  const local = email.split("@")[0] ?? "";
+  return (
+    local
+      .split(/[._-]+/)
+      .filter(Boolean)
+      .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
+      .join(" ") || local
+  );
+}
 
 export default function SignupPage() {
   const router = useRouter();
-  const [form, setForm] = useState({
-    organization_name: "",
-    name: "",
-    email: "",
-    password: "",
-  });
+  const [organizationName, setOrganizationName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  function set(key: keyof typeof form) {
-    return (e: React.ChangeEvent<HTMLInputElement>) =>
-      setForm((f) => ({ ...f, [key]: e.target.value }));
-  }
-
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (password !== confirm) {
+      setError("Passwords do not match.");
+      return;
+    }
     setBusy(true);
     setError(null);
     const { ok, error } = await api("/v1/auth/signup", {
       method: "POST",
-      body: JSON.stringify(form),
+      body: JSON.stringify({
+        organization_name: organizationName,
+        name: nameFromEmail(email),
+        email,
+        password,
+      }),
     });
     setBusy(false);
     if (ok) {
@@ -40,41 +55,83 @@ export default function SignupPage() {
   }
 
   return (
-    <main className="auth-wrap">
-      <div className="auth-brand">
-        <Image src="/logo.png" alt="Business Lens" width={44} height={44} />
-        <span style={{ fontSize: 20, fontWeight: 700 }}>Business Lens</span>
+    <AuthLayout
+      topPrompt="Already have an organization?"
+      topCta="Sign in"
+      topCtaHref="/login"
+      showPill
+      footerNote="Multi-tenant isolation"
+    >
+      <div className="panel-eyebrow">
+        <span className="eb-main">New tenant workspace</span>
+        <span className="eb-aside">Admin owner</span>
       </div>
-      <form className="card auth-card" onSubmit={onSubmit} style={{ maxWidth: 460 }}>
-        <h1 style={{ marginTop: 0, fontSize: 22 }}>Create your organization</h1>
-        <p className="muted" style={{ marginTop: 0 }}>
-          You become the first administrator. Data access is read-only and
-          consequential actions are approval-gated.
-        </p>
+      <h2 className="panel-title">Create organization</h2>
+      <p className="panel-lead">
+        Provision an isolated workspace and create the initial Admin account.
+      </p>
+
+      <form onSubmit={onSubmit}>
         <div className="field">
           <label htmlFor="org">Organization name</label>
-          <input id="org" className="input" value={form.organization_name} onChange={set("organization_name")} required />
+          <input
+            id="org"
+            className="input"
+            placeholder="Northstar Commerce"
+            value={organizationName}
+            onChange={(e) => setOrganizationName(e.target.value)}
+            required
+          />
         </div>
         <div className="field">
-          <label htmlFor="name">Your name</label>
-          <input id="name" className="input" value={form.name} onChange={set("name")} />
+          <label htmlFor="email">Admin work email</label>
+          <input
+            id="email"
+            className="input"
+            type="email"
+            autoComplete="email"
+            placeholder="you@company.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
         </div>
-        <div className="field">
-          <label htmlFor="email">Email</label>
-          <input id="email" className="input" type="email" autoComplete="email" value={form.email} onChange={set("email")} required />
+        <div className="form-grid-2">
+          <div className="field">
+            <label htmlFor="password">Password</label>
+            <PasswordInput
+              id="password"
+              value={password}
+              onChange={setPassword}
+              autoComplete="new-password"
+              minLength={8}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="confirm">Confirm password</label>
+            <PasswordInput
+              id="confirm"
+              value={confirm}
+              onChange={setConfirm}
+              autoComplete="new-password"
+              minLength={8}
+            />
+          </div>
         </div>
-        <div className="field">
-          <label htmlFor="password">Password (min 8 characters)</label>
-          <input id="password" className="input" type="password" autoComplete="new-password" value={form.password} onChange={set("password")} required minLength={8} />
-        </div>
-        {error && <p className="error">{error}</p>}
-        <button className="btn btn-primary" type="submit" disabled={busy}>
-          {busy ? "Creating…" : "Create organization"}
-        </button>
-        <p className="muted" style={{ marginBottom: 0, marginTop: 16, fontSize: 14 }}>
-          Already have an account? <Link href="/login">Sign in</Link>
+        <p className="panel-note">
+          All data sources, governed metrics, and audit logs are scoped to this
+          organization. Passwords need at least 8 characters.
         </p>
+        {error && <p className="error">{error}</p>}
+        <button className="btn btn-primary btn-block" type="submit" disabled={busy}>
+          {busy ? "Creating…" : "Create organization →"}
+        </button>
       </form>
-    </main>
+
+      <div className="panel-foot">
+        <span>Already registered?</span>
+        <Link href="/login">Sign in to workspace</Link>
+      </div>
+    </AuthLayout>
   );
 }
