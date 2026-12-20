@@ -21,4 +21,7 @@ class StubProvider:
         return self._model
 
     def complete(self, prompt: str, *, max_tokens: int = 1024) -> str:
-        return "[stub mode: no LLM configured. Set ANTHROPIC_API_KEY to enable live completions.]"
+        return (
+            "[stub mode: no LLM configured. Set the selected provider's API key "
+            "(e.g. ANTHROPIC_API_KEY or GEMINI_API_KEY) to enable live completions.]"
+        )

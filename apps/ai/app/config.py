@@ -49,6 +49,10 @@ class Settings(BaseSettings):
     # smoke call and tests run fully offline. Add a field here when wiring a new
     # provider, and map it in `active_api_key`.
     anthropic_api_key: str = Field(default="", validation_alias="ANTHROPIC_API_KEY")
+    gemini_api_key: str = Field(
+        default="",
+        validation_alias=AliasChoices("GEMINI_API_KEY", "GOOGLE_API_KEY"),
+    )
     openai_api_key: str = Field(default="", validation_alias="OPENAI_API_KEY")
 
     @property
@@ -56,6 +60,8 @@ class Settings(BaseSettings):
         """Return the API key for the selected provider (empty if unset)."""
         keys = {
             "anthropic": self.anthropic_api_key,
+            "google": self.gemini_api_key,
+            "gemini": self.gemini_api_key,
             "openai": self.openai_api_key,
         }
         return keys.get(self.llm_provider.lower(), "")

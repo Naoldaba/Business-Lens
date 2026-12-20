@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import grpc
+import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.main import app
-from app.providers import build_provider
+from app.providers import ClaudeProvider, GeminiProvider, StubProvider, build_provider
 from app.server import HEALTH_SERVICE, build_server
 from app.service import AIServicer
 
@@ -29,6 +30,26 @@ def test_ping_servicer_stub_mode() -> None:
     assert resp.status == "ok"
     assert resp.mode == "stub"
     assert resp.model
+
+
+def test_provider_selection() -> None:
+    # Default provider (anthropic) with no key => offline stub.
+    assert isinstance(build_provider(Settings(anthropic_api_key="")), StubProvider)
+    # Anthropic selected with a key => Claude.
+    anthropic = build_provider(Settings(llm_provider="anthropic", anthropic_api_key="sk-x"))
+    assert isinstance(anthropic, ClaudeProvider)
+    # Gemini selected with a key => Gemini (accepts "google" or "gemini").
+    gemini = build_provider(
+        Settings(llm_provider="gemini", gemini_api_key="g-x", llm_model="gemini-2.5-pro")
+    )
+    assert isinstance(gemini, GeminiProvider)
+    assert gemini.name == "google"
+    assert gemini.model == "gemini-2.5-pro"
+    # Gemini selected without a key => offline stub (no credentials needed).
+    assert isinstance(build_provider(Settings(llm_provider="google")), StubProvider)
+    # An unimplemented provider fails loudly rather than using the wrong vendor.
+    with pytest.raises(ValueError, match="unsupported LLM_PROVIDER"):
+        build_provider(Settings(llm_provider="mistral"))
 
 
 def test_build_server_registers_health(monkeypatch) -> None:  # type: ignore[no-untyped-def]
