@@ -100,6 +100,15 @@ func (s *Server) Routes() http.Handler {
 
 	// --- AI Data Analyst: NL→SQL (Phase 4) ---
 	mux.HandleFunc("POST /v1/analyst/query", s.requirePermission(rbac.PermDataQuery, s.handleAnalystQuery))
+	mux.HandleFunc("GET /v1/analyst/suggestions", s.requirePermission(rbac.PermDataQuery, s.handleAnalystSuggestions))
+
+	// --- Conversations & saved analyses (Phase 6) ---
+	mux.HandleFunc("GET /v1/conversations", s.requirePermission(rbac.PermDataQuery, s.handleListConversations))
+	mux.HandleFunc("GET /v1/conversations/{id}", s.requirePermission(rbac.PermDataQuery, s.handleGetConversation))
+	mux.HandleFunc("GET /v1/analyses", s.requirePermission(rbac.PermDataQuery, s.handleListSavedAnalyses))
+	mux.HandleFunc("POST /v1/analyses", s.requirePermission(rbac.PermDataQuery, s.handleSaveAnalysis))
+	mux.HandleFunc("GET /v1/analyses/{id}", s.requirePermission(rbac.PermDataQuery, s.handleGetSavedAnalysis))
+	mux.HandleFunc("DELETE /v1/analyses/{id}", s.requirePermission(rbac.PermDataQuery, s.handleDeleteSavedAnalysis))
 
 	// authenticate runs on every request to populate the caller context; it
 	// never blocks (requireAuth / requirePermission do the gating).

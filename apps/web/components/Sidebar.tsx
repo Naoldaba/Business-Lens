@@ -20,6 +20,7 @@ interface NavItem {
 // ships. Items without an href are placeholders for upcoming phases.
 const workspace: NavItem[] = [
   { label: "AI Data Analyst", href: "/analyst", icon: "analyst" },
+  { label: "Saved Analyses", href: "/analyses", icon: "saved" },
   { label: "Dashboards", icon: "dashboard", soon: true },
   { label: "Data Sources", href: "/sources", icon: "data" },
   { label: "Metric Catalog", href: "/metrics", icon: "metric" },

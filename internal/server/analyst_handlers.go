@@ -27,6 +27,11 @@ type analystRequest struct {
 	// SQLOverride lets a technical user edit the generated SQL and re-run it;
 	// it still passes the safety gate and is audited (SQL transparency, spec §4).
 	SQLOverride string `json:"sql_override"`
+	// ConversationID threads this question into a persistent conversation
+	// (Phase 6). Empty starts a new conversation. When set, the last turn's
+	// question and governed SQL are carried forward as prior context so a
+	// follow-up inherits what came before.
+	ConversationID string `json:"conversation_id"`
 }
 
 // handleAnalystQuery is the Phase 4 pipeline: ground the question in the source
@@ -44,6 +49,7 @@ func (s *Server) handleAnalystQuery(w http.ResponseWriter, r *http.Request) {
 	}
 	req.SourceID = strings.TrimSpace(req.SourceID)
 	req.Question = strings.TrimSpace(req.Question)
+	req.ConversationID = strings.TrimSpace(req.ConversationID)
 	if req.SourceID == "" {
 		writeError(w, http.StatusBadRequest, "invalid_request", "source_id is required")
 		return
@@ -69,6 +75,15 @@ func (s *Server) handleAnalystQuery(w http.ResponseWriter, r *http.Request) {
 			"clarification": "This source has no discovered tables yet. Sync or re-import it, then ask again.",
 		})
 		return
+	}
+
+	// Carry prior analytical context from the conversation's last turn so a
+	// follow-up reuses the established question and governed SQL (Phase 6). An
+	// explicit prior_* on the request wins; a SQL override re-runs verbatim.
+	if req.ConversationID != "" && req.SQLOverride == "" && req.PriorQuestion == "" && req.PriorSQL == "" {
+		if last, err := s.store.LatestTurn(r.Context(), orgID, userID, req.ConversationID); err == nil {
+			req.PriorQuestion, req.PriorSQL = priorContextFromTurn(last)
+		}
 	}
 
 	isFile := detail.Source.Kind == "file"
@@ -99,7 +114,7 @@ func (s *Server) handleAnalystQuery(w http.ResponseWriter, r *http.Request) {
 			_ = s.store.RecordAudit(r.Context(), orgID, userID, "analyst.clarification", "data_source",
 				req.SourceID, logging.CorrelationID(r.Context()),
 				map[string]any{"question": req.Question})
-			writeJSON(w, http.StatusOK, map[string]any{
+			s.finishTurn(w, r, orgID, userID, req, http.StatusOK, map[string]any{
 				"status":         "clarification",
 				"question":       req.Question,
 				"clarification":  resp.GetClarification(),
@@ -132,7 +147,7 @@ func (s *Server) handleAnalystQuery(w http.ResponseWriter, r *http.Request) {
 		_ = s.store.RecordAudit(r.Context(), orgID, userID, "analyst.sql_blocked", "data_source",
 			req.SourceID, logging.CorrelationID(r.Context()),
 			map[string]any{"reason": rej.Reason, "provider": plan.Provider})
-		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{
+		s.finishTurn(w, r, orgID, userID, req, http.StatusUnprocessableEntity, map[string]any{
 			"status":         "blocked",
 			"question":       req.Question,
 			"sql":            plan.SQL,
@@ -156,7 +171,7 @@ func (s *Server) handleAnalystQuery(w http.ResponseWriter, r *http.Request) {
 		_ = s.store.RecordAudit(r.Context(), orgID, userID, "analyst.query_error", "data_source",
 			req.SourceID, logging.CorrelationID(r.Context()),
 			map[string]any{"error": execErr.Error()})
-		writeJSON(w, http.StatusOK, map[string]any{
+		s.finishTurn(w, r, orgID, userID, req, http.StatusOK, map[string]any{
 			"status":      "error",
 			"question":    req.Question,
 			"sql":         checked.SQL,
@@ -168,13 +183,16 @@ func (s *Server) handleAnalystQuery(w http.ResponseWriter, r *http.Request) {
 	}
 
 	outRows := sanitizeRows(cols, rows)
+	// Phase 5 evidence: the source tables/fields this answer actually read and the
+	// governed metrics it resolved, so every claim traces to its data (spec §4).
+	evidence := s.buildEvidence(r.Context(), orgID, userID, aliases, checked, plan, len(outRows), truncated)
 	_ = s.store.RecordAudit(r.Context(), orgID, userID, "analyst.query", "data_source",
 		req.SourceID, logging.CorrelationID(r.Context()), map[string]any{
 			"question": req.Question, "rows": len(outRows), "elapsed_ms": elapsed,
 			"metrics_used": plan.MetricsUsed, "provider": plan.Provider,
 		})
 
-	writeJSON(w, http.StatusOK, map[string]any{
+	s.finishTurn(w, r, orgID, userID, req, http.StatusOK, map[string]any{
 		"status":         "answer",
 		"question":       req.Question,
 		"title":          plan.Title,
@@ -188,9 +206,175 @@ func (s *Server) handleAnalystQuery(w http.ResponseWriter, r *http.Request) {
 		"row_count":      len(outRows),
 		"truncated":      truncated,
 		"elapsed_ms":     elapsed,
+		"evidence":       evidence,
 		"provider":       plan.Provider,
 		"prompt_version": plan.PromptVer,
 	})
+}
+
+// finishTurn persists the outcome as a turn in the request's conversation (Phase
+// 6) — creating the conversation when this is the first question — then writes
+// the response. Persistence is best-effort: a storage hiccup never fails the
+// user's answer, it just means the turn is not threaded.
+func (s *Server) finishTurn(w http.ResponseWriter, r *http.Request, orgID, userID string,
+	req analystRequest, status int, resp map[string]any) {
+
+	if convID, seq := s.persistTurn(r.Context(), orgID, userID, req, resp); convID != "" {
+		resp["conversation_id"] = convID
+		if seq > 0 {
+			resp["turn"] = seq
+		}
+	}
+	writeJSON(w, status, resp)
+}
+
+func (s *Server) persistTurn(ctx context.Context, orgID, userID string,
+	req analystRequest, resp map[string]any) (string, int) {
+
+	blob, err := json.Marshal(resp)
+	if err != nil {
+		s.logger.WarnContext(ctx, "analyst: marshal turn failed", "error", err)
+		return "", 0
+	}
+	title := conversationTitle(req.Question)
+	convID := req.ConversationID
+	if convID == "" {
+		c, err := s.store.CreateConversation(ctx, orgID, userID, req.SourceID, title)
+		if err != nil {
+			s.logger.WarnContext(ctx, "analyst: create conversation failed", "error", err)
+			return "", 0
+		}
+		convID = c.ID
+	}
+	turn, err := s.store.AppendTurn(ctx, orgID, userID, convID, req.Question, blob, title)
+	if err != nil {
+		s.logger.WarnContext(ctx, "analyst: append turn failed", "error", err)
+		return convID, 0
+	}
+	return convID, turn.Seq
+}
+
+// conversationTitle derives a short thread title from the first question.
+func conversationTitle(question string) string {
+	q := strings.TrimSpace(question)
+	if q == "" {
+		return "Analysis"
+	}
+	const max = 70
+	if len(q) > max {
+		return strings.TrimSpace(q[:max]) + "…"
+	}
+	return q
+}
+
+// priorContextFromTurn extracts the question and governed SQL from a stored turn
+// so a follow-up can build on it. A clarification turn has no SQL; that is fine —
+// the prior question alone still grounds the next one.
+func priorContextFromTurn(turn store.ConversationTurn) (question, sql string) {
+	var stored struct {
+		Question string `json:"question"`
+		SQL      string `json:"sql"`
+	}
+	if err := json.Unmarshal(turn.Result, &stored); err != nil {
+		return turn.Question, ""
+	}
+	if stored.Question == "" {
+		stored.Question = turn.Question
+	}
+	return stored.Question, stored.SQL
+}
+
+// --- Phase 5 evidence ----------------------------------------------------
+
+// analystEvidence links an answer to its data: the source tables/fields it read,
+// the governed metrics it resolved, and the size of the row sample shown.
+type analystEvidence struct {
+	SourceTables []evidenceTable  `json:"source_tables"`
+	Metrics      []evidenceMetric `json:"metrics"`
+	RowSample    int              `json:"row_sample"`
+	Truncated    bool             `json:"truncated"`
+}
+
+type evidenceTable struct {
+	Table   string   `json:"table"`
+	Dataset string   `json:"dataset"`
+	Columns []string `json:"columns"`
+}
+
+type evidenceMetric struct {
+	Key         string `json:"key"`
+	DisplayName string `json:"display_name,omitempty"`
+}
+
+// buildEvidence maps the SQL gate's referenced tables back to cataloged datasets
+// (their display name + columns) and resolves the used metric keys to their
+// governed display names. Nothing is invented: a table or metric that does not
+// resolve is simply omitted.
+func (s *Server) buildEvidence(ctx context.Context, orgID, userID string,
+	aliases map[string]datasetAlias, checked sqlgate.Checked, plan analystPlan,
+	rowSample int, truncated bool) analystEvidence {
+
+	ev := analystEvidence{SourceTables: []evidenceTable{}, Metrics: []evidenceMetric{}, RowSample: rowSample, Truncated: truncated}
+
+	// Index datasets by the normalized names the gate reports (bare and qualified).
+	byName := map[string]store.Dataset{}
+	for _, a := range aliases {
+		ds := a.Dataset
+		byName[strings.ToLower(ds.TableName)] = ds
+		if ds.SchemaName != "" {
+			byName[strings.ToLower(ds.SchemaName+"."+ds.TableName)] = ds
+		}
+		byName[strings.ToLower(a.Ref)] = ds
+	}
+	seen := map[string]bool{}
+	for _, t := range checked.Tables {
+		low := strings.ToLower(t)
+		bare := low
+		if i := strings.LastIndexByte(low, '.'); i >= 0 {
+			bare = low[i+1:]
+		}
+		ds, ok := byName[low]
+		if !ok {
+			ds, ok = byName[bare]
+		}
+		if !ok || seen[ds.ID] {
+			continue
+		}
+		seen[ds.ID] = true
+		cols := make([]string, 0, len(ds.Columns))
+		for _, c := range ds.Columns {
+			cols = append(cols, c.Name)
+		}
+		label := ds.DisplayName
+		if label == "" {
+			label = ds.TableName
+		}
+		ev.SourceTables = append(ev.SourceTables, evidenceTable{
+			Table: qualifiedDatasetName(ds), Dataset: label, Columns: cols,
+		})
+	}
+
+	// Resolve used metric keys to their governed display names.
+	if len(plan.MetricsUsed) > 0 {
+		nameByKey := map[string]string{}
+		if metrics, err := s.store.ListMetrics(ctx, orgID, userID); err == nil {
+			for _, m := range metrics {
+				nameByKey[m.MetricKey] = m.DisplayName
+			}
+		}
+		for _, k := range plan.MetricsUsed {
+			ev.Metrics = append(ev.Metrics, evidenceMetric{Key: k, DisplayName: nameByKey[k]})
+		}
+	}
+	return ev
+}
+
+// qualifiedDatasetName renders a dataset's table reference for display.
+func qualifiedDatasetName(ds store.Dataset) string {
+	if ds.SchemaName != "" {
+		return ds.SchemaName + "." + ds.TableName
+	}
+	return ds.TableName
 }
 
 // analystPlan is the normalized SQL plan from the AI service or a user edit.

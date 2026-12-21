@@ -176,6 +176,26 @@ export interface AnalystOption {
   value: string;
 }
 
+// Phase 5 evidence: an answer traces to the source tables/fields it read and the
+// governed metrics it resolved.
+export interface EvidenceTable {
+  table: string;
+  dataset: string;
+  columns: string[];
+}
+
+export interface EvidenceMetric {
+  key: string;
+  display_name?: string;
+}
+
+export interface AnalystEvidence {
+  source_tables: EvidenceTable[];
+  metrics: EvidenceMetric[];
+  row_sample: number;
+  truncated: boolean;
+}
+
 export interface AnalystResult {
   status: "answer" | "clarification" | "blocked" | "error";
   question: string;
@@ -194,11 +214,47 @@ export interface AnalystResult {
   row_count?: number;
   truncated?: boolean;
   elapsed_ms?: number;
+  evidence?: AnalystEvidence;
   provider?: string;
   prompt_version?: string;
   // blocked / error
   blocked_reason?: string;
   error?: string;
+  // Phase 6: the conversation this turn belongs to.
+  conversation_id?: string;
+  turn?: number;
+}
+
+// --- Conversations & saved analyses (Phase 6) ---------------------------
+
+export interface Conversation {
+  id: string;
+  source_id?: string;
+  source_name?: string;
+  title: string;
+  turn_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ConversationTurn {
+  id: string;
+  seq: number;
+  question: string;
+  result: AnalystResult;
+  created_at: string;
+}
+
+export interface SavedAnalysis {
+  id: string;
+  source_id?: string;
+  source_name?: string;
+  name: string;
+  question: string;
+  result?: AnalystResult;
+  created_by_name?: string;
+  created_at: string;
+  updated_at: string;
 }
 
 /** serverFetch calls the API from a server component, forwarding the session. */

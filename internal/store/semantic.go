@@ -529,11 +529,11 @@ func (s *Store) CreateDimension(ctx context.Context, in CreateDimensionInput) (D
 			`INSERT INTO dimensions
 			   (id, organization_id, dimension_key, display_name, description,
 			    dataset_id, column_name, data_type, created_by)
-			 VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $2::uuid)
+			 VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $9::uuid)
 			 RETURNING id::text, dimension_key, display_name, description,
 			           coalesce(dataset_id::text,''), column_name, data_type, created_at`,
 			dimID, in.OrgID, in.DimensionKey, in.DisplayName, in.Description,
-			nullableUUID(in.DatasetID), in.ColumnName, dt,
+			nullableUUID(in.DatasetID), in.ColumnName, dt, in.ActorUserID,
 		).Scan(&d.ID, &d.DimensionKey, &d.DisplayName, &d.Description,
 			&d.DatasetID, &d.ColumnName, &d.DataType, &d.CreatedAt)
 		if err != nil {
@@ -589,9 +589,9 @@ func (s *Store) CreateGlossaryTerm(ctx context.Context, orgID, actorUserID, term
 	err := s.tx(ctx, orgScope(orgID, actorUserID), func(ctx context.Context, tx pgx.Tx) error {
 		err := tx.QueryRow(ctx,
 			`INSERT INTO glossary_terms (id, organization_id, term, definition, metric_id, created_by)
-			 VALUES ($1::uuid, $2::uuid, $3, $4, $5, $2::uuid)
+			 VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6::uuid)
 			 RETURNING id::text, term, definition, coalesce(metric_id::text,''), created_at`,
-			gID, orgID, term, definition, nullableUUID(metricID),
+			gID, orgID, term, definition, nullableUUID(metricID), actorUserID,
 		).Scan(&g.ID, &g.Term, &g.Definition, &g.MetricID, &g.CreatedAt)
 		if err != nil {
 			if isUniqueViolation(err) {
