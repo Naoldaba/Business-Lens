@@ -801,3 +801,275 @@ table.data tr:last-child td {
     display: none;
   }
 }
+
+/* ========================================= Semantic layer (Phase 3) */
+.metric-cols {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  gap: 16px;
+  align-items: start;
+}
+.defn {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: 8px 16px;
+  margin: 0;
+  font-size: 14px;
+}
+.defn dt {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.defn dd {
+  margin: 0;
+}
+.sql-block {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.55;
+  background: #121212;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 14px;
+  overflow-x: auto;
+  white-space: pre;
+  color: #d6d6d6;
+  margin: 0 0 10px;
+}
+.version-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.version-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.version-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+/* ========================================= AI Analyst (Phase 4) */
+.analyst-page {
+  max-width: 1240px;
+}
+.source-pill {
+  padding: 7px 12px;
+  font-size: 13px;
+}
+.ask-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 18px;
+}
+.ask-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ask-icon {
+  color: var(--orange);
+  font-weight: 700;
+}
+.ask-input {
+  flex: 1;
+  font: inherit;
+  font-size: 15px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: #121212;
+  color: var(--text);
+}
+.ask-input:focus {
+  outline: none;
+  border-color: var(--orange);
+  box-shadow: 0 0 0 2px var(--orange-dim);
+}
+.followups {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.chip {
+  font: inherit;
+  font-size: 13px;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.chip:hover {
+  color: var(--text);
+  border-color: var(--orange);
+}
+.chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.progress-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.progress-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-faint);
+  font-size: 14px;
+}
+.progress-step .progress-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+.progress-step.active {
+  color: var(--orange);
+}
+.progress-step.done {
+  color: var(--green);
+}
+.progress-ellipsis {
+  animation: pulse 1s ease-in-out infinite;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.clarify-card p,
+.answer-text {
+  color: var(--text);
+}
+
+.analyst-grid {
+  display: grid;
+  grid-template-columns: 1fr 400px;
+  gap: 16px;
+  align-items: start;
+}
+.answer-card {
+  min-height: 120px;
+}
+.answer-title {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 0 0 10px;
+}
+.answer-text {
+  font-size: 14.5px;
+  color: var(--text-muted);
+  margin: 0 0 18px;
+}
+.answer-viz {
+  margin-top: 8px;
+}
+
+/* single-series horizontal bars (data hue = orange) */
+.bars {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bar-row {
+  display: grid;
+  grid-template-columns: 150px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+.bar-label {
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bar-track {
+  background: #141414;
+  border-radius: 4px;
+  height: 18px;
+  overflow: hidden;
+}
+.bar-fill {
+  height: 100%;
+  background: var(--orange);
+  border-radius: 4px;
+  min-width: 3px;
+  transition: width 0.3s ease;
+}
+.bar-value {
+  color: var(--text);
+  font-size: 13px;
+  text-align: right;
+  min-width: 56px;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+table.data th.num,
+table.data td.num {
+  text-align: right;
+}
+
+.sql-card .sql-block {
+  max-height: 340px;
+}
+.sql-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.sql-edit {
+  width: 100%;
+  resize: vertical;
+  margin-bottom: 10px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.lineage-card {
+  margin-top: 16px;
+}
+.lineage-list {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+.lineage-list li::marker {
+  color: var(--green);
+}
+.provider-note {
+  font-size: 11px;
+  color: var(--text-faint);
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+@media (max-width: 1040px) {
+  .analyst-grid,
+  .metric-cols {
+    grid-template-columns: 1fr;
+  }
+}

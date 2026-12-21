@@ -10,12 +10,21 @@ package businesslens.v1;
 option go_package = "github.com/business-lens/business-lens/proto/gen/go/businesslens/v1;businesslensv1";
 
 // AIService is the interservice API the Python AI service exposes over gRPC.
-// Phase 0/1 define only Ping (identity + readiness, used by the Go backend's
-// smoke call and readiness probe). Phase 4 adds the analysis RPCs.
+// Ping is the identity/readiness call (Phase 0/1). GenerateQuery is the Phase 4
+// NL→SQL step: the AI service turns a natural-language question into either a
+// clarification (when the question is ambiguous) or a read-only SQL plan grounded
+// in the discovered schema and the governed semantic layer. Business rows never
+// cross this boundary — only schema/metric metadata and the SQL string do (the
+// Go backend owns the SQL safety gate and execution).
 service AIService {
   // Ping returns the AI service's identity and mode. It is the cross-service
   // health/smoke call.
   rpc Ping(PingRequest) returns (PingResponse);
+
+  // GenerateQuery performs question understanding + NL→SQL generation. It never
+  // executes SQL and never guesses silently: an ambiguous question returns a
+  // clarification instead of a query (spec §10).
+  rpc GenerateQuery(GenerateQueryRequest) returns (GenerateQueryResponse);
 }
 
 message PingRequest {}
@@ -26,4 +35,83 @@ message PingResponse {
   string model = 3;
   // "live" when an API key is configured, else "stub" (offline).
   string mode = 4;
+}
+
+// ---------------------------------------------------------------- Phase 4
+
+// ColumnContext describes one column of a dataset for grounding NL→SQL.
+message ColumnContext {
+  string name = 1;
+  string data_type = 2; // normalized logical type (text, integer, number, ...)
+  string description = 3;
+  bool is_primary_key = 4;
+  repeated string sample_values = 5;
+}
+
+// DatasetContext is a queryable table/view/file the question may reference.
+// `name` is the identifier the generated SQL must use (a real table name, or the
+// CTE name the Go backend materializes for an imported file).
+message DatasetContext {
+  string id = 1;
+  string name = 2;
+  string qualified_name = 3; // schema.table for display; equals name for files
+  string kind = 4;           // table | view | file
+  int64 row_count = 5;
+  string description = 6;
+  repeated ColumnContext columns = 7;
+}
+
+// RelationshipContext is a foreign-key join path between two datasets.
+message RelationshipContext {
+  string from_table = 1;
+  string from_column = 2;
+  string to_table = 3;
+  string to_column = 4;
+}
+
+// MetricContext is a governed metric the model should prefer over ad-hoc math,
+// so answers use the one approved definition (spec §10: one meaning per metric).
+message MetricContext {
+  string key = 1;
+  string display_name = 2;
+  string description = 3;
+  string compiled_sql = 4; // the governed, resolved SQL for the metric
+  repeated string synonyms = 5;
+  string dataset = 6;
+}
+
+message GenerateQueryRequest {
+  string question = 1;
+  string dialect = 2; // "postgres"
+  repeated DatasetContext datasets = 3;
+  repeated RelationshipContext relationships = 4;
+  repeated MetricContext metrics = 5;
+  int32 row_limit = 6;
+  // Optional light context carryover from a prior turn (Phase 6 expands this).
+  string prior_question = 7;
+  string prior_sql = 8;
+}
+
+message ClarificationOption {
+  string label = 1;
+  string value = 2;
+}
+
+message GenerateQueryResponse {
+  // When true, the other query fields are empty and the caller must ask the
+  // user `clarification` (optionally offering `options`) before querying.
+  bool needs_clarification = 1;
+  string clarification = 2;
+  repeated ClarificationOption options = 3;
+
+  // The generated read-only SQL and its explanation. The SQL is still subject to
+  // the Go backend's safety gate before any execution.
+  string sql = 4;
+  string title = 5;               // short headline for the answer
+  string explanation = 6;         // plain-language narrative
+  repeated string assumptions = 7; // assumptions and data limitations
+  repeated string metrics_used = 8;
+  string chart_type = 9;          // bar | line | table | kpi
+  string provider = 10;           // LLM provider that produced it, or "stub"
+  string prompt_version = 11;     // versioned prompt id (spec §9)
 }

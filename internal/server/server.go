@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/business-lens/business-lens/internal/aiclient"
 	"github.com/business-lens/business-lens/internal/config"
 	"github.com/business-lens/business-lens/internal/rbac"
 	"github.com/business-lens/business-lens/internal/secrets"
@@ -24,17 +25,20 @@ type Server struct {
 	logger *slog.Logger
 	cfg    config.Config
 	cipher *secrets.Cipher
+	ai     aiclient.Generator
 }
 
 // New builds a Server. A failure to construct the credential cipher is logged
 // and leaves cipher nil; source-credential handlers then return a clear error
-// rather than operating without encryption.
-func New(st *store.Store, logger *slog.Logger, cfg config.Config) *Server {
+// rather than operating without encryption. ai is the gRPC client for the Python
+// AI service (Phase 4 NL→SQL); it may be nil in tests that do not exercise the
+// analyst.
+func New(st *store.Store, logger *slog.Logger, cfg config.Config, ai aiclient.Generator) *Server {
 	cipher, err := secrets.NewCipher(cfg.DataEncryptionKey)
 	if err != nil {
 		logger.Error("credential encryption disabled: invalid DATA_ENCRYPTION_KEY", "error", err)
 	}
-	return &Server{store: st, logger: logger, cfg: cfg, cipher: cipher}
+	return &Server{store: st, logger: logger, cfg: cfg, cipher: cipher, ai: ai}
 }
 
 // Routes returns the HTTP handler for the API, with authentication applied to
@@ -79,6 +83,23 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /v1/sources/files", s.requirePermission(rbac.PermSourcesManage, s.handleImportFile))
 	mux.HandleFunc("POST /v1/sources/{id}/sync", s.requirePermission(rbac.PermSourcesManage, s.handleSyncSource))
 	mux.HandleFunc("DELETE /v1/sources/{id}", s.requirePermission(rbac.PermSourcesManage, s.handleDeleteSource))
+
+	// --- Semantic layer / governed metrics (Phase 3) ---
+	mux.HandleFunc("GET /v1/metrics", s.requirePermission(rbac.PermMetricsRead, s.handleListMetrics))
+	mux.HandleFunc("GET /v1/metrics/{id}", s.requirePermission(rbac.PermMetricsRead, s.handleGetMetric))
+	mux.HandleFunc("POST /v1/metrics", s.requirePermission(rbac.PermMetricsManage, s.handleCreateMetric))
+	mux.HandleFunc("PATCH /v1/metrics/{id}", s.requirePermission(rbac.PermMetricsManage, s.handleUpdateMetric))
+	mux.HandleFunc("POST /v1/metrics/{id}/status", s.requirePermission(rbac.PermMetricsManage, s.handleSetMetricStatus))
+	mux.HandleFunc("POST /v1/metrics/{id}/revert", s.requirePermission(rbac.PermMetricsManage, s.handleRevertMetric))
+	mux.HandleFunc("DELETE /v1/metrics/{id}", s.requirePermission(rbac.PermMetricsManage, s.handleDeleteMetric))
+	mux.HandleFunc("GET /v1/dimensions", s.requirePermission(rbac.PermMetricsRead, s.handleListDimensions))
+	mux.HandleFunc("POST /v1/dimensions", s.requirePermission(rbac.PermMetricsManage, s.handleCreateDimension))
+	mux.HandleFunc("GET /v1/glossary", s.requirePermission(rbac.PermMetricsRead, s.handleListGlossary))
+	mux.HandleFunc("POST /v1/glossary", s.requirePermission(rbac.PermMetricsManage, s.handleCreateGlossaryTerm))
+	mux.HandleFunc("GET /v1/semantic/resolve", s.requirePermission(rbac.PermMetricsRead, s.handleResolveTerm))
+
+	// --- AI Data Analyst: NL→SQL (Phase 4) ---
+	mux.HandleFunc("POST /v1/analyst/query", s.requirePermission(rbac.PermDataQuery, s.handleAnalystQuery))
 
 	// authenticate runs on every request to populate the caller context; it
 	// never blocks (requireAuth / requirePermission do the gating).

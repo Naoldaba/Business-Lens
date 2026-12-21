@@ -25,7 +25,8 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	AIService_Ping_FullMethodName = "/businesslens.v1.AIService/Ping"
+	AIService_Ping_FullMethodName          = "/businesslens.v1.AIService/Ping"
+	AIService_GenerateQuery_FullMethodName = "/businesslens.v1.AIService/GenerateQuery"
 )
 
 // AIServiceClient is the client API for AIService service.
@@ -33,12 +34,20 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
 // AIService is the interservice API the Python AI service exposes over gRPC.
-// Phase 0/1 define only Ping (identity + readiness, used by the Go backend's
-// smoke call and readiness probe). Phase 4 adds the analysis RPCs.
+// Ping is the identity/readiness call (Phase 0/1). GenerateQuery is the Phase 4
+// NL→SQL step: the AI service turns a natural-language question into either a
+// clarification (when the question is ambiguous) or a read-only SQL plan grounded
+// in the discovered schema and the governed semantic layer. Business rows never
+// cross this boundary — only schema/metric metadata and the SQL string do (the
+// Go backend owns the SQL safety gate and execution).
 type AIServiceClient interface {
 	// Ping returns the AI service's identity and mode. It is the cross-service
 	// health/smoke call.
 	Ping(ctx context.Context, in *PingRequest, opts ...grpc.CallOption) (*PingResponse, error)
+	// GenerateQuery performs question understanding + NL→SQL generation. It never
+	// executes SQL and never guesses silently: an ambiguous question returns a
+	// clarification instead of a query (spec §10).
+	GenerateQuery(ctx context.Context, in *GenerateQueryRequest, opts ...grpc.CallOption) (*GenerateQueryResponse, error)
 }
 
 type aIServiceClient struct {
@@ -59,17 +68,35 @@ func (c *aIServiceClient) Ping(ctx context.Context, in *PingRequest, opts ...grp
 	return out, nil
 }
 
+func (c *aIServiceClient) GenerateQuery(ctx context.Context, in *GenerateQueryRequest, opts ...grpc.CallOption) (*GenerateQueryResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GenerateQueryResponse)
+	err := c.cc.Invoke(ctx, AIService_GenerateQuery_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AIServiceServer is the server API for AIService service.
 // All implementations must embed UnimplementedAIServiceServer
 // for forward compatibility.
 //
 // AIService is the interservice API the Python AI service exposes over gRPC.
-// Phase 0/1 define only Ping (identity + readiness, used by the Go backend's
-// smoke call and readiness probe). Phase 4 adds the analysis RPCs.
+// Ping is the identity/readiness call (Phase 0/1). GenerateQuery is the Phase 4
+// NL→SQL step: the AI service turns a natural-language question into either a
+// clarification (when the question is ambiguous) or a read-only SQL plan grounded
+// in the discovered schema and the governed semantic layer. Business rows never
+// cross this boundary — only schema/metric metadata and the SQL string do (the
+// Go backend owns the SQL safety gate and execution).
 type AIServiceServer interface {
 	// Ping returns the AI service's identity and mode. It is the cross-service
 	// health/smoke call.
 	Ping(context.Context, *PingRequest) (*PingResponse, error)
+	// GenerateQuery performs question understanding + NL→SQL generation. It never
+	// executes SQL and never guesses silently: an ambiguous question returns a
+	// clarification instead of a query (spec §10).
+	GenerateQuery(context.Context, *GenerateQueryRequest) (*GenerateQueryResponse, error)
 	mustEmbedUnimplementedAIServiceServer()
 }
 
@@ -82,6 +109,9 @@ type UnimplementedAIServiceServer struct{}
 
 func (UnimplementedAIServiceServer) Ping(context.Context, *PingRequest) (*PingResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Ping not implemented")
+}
+func (UnimplementedAIServiceServer) GenerateQuery(context.Context, *GenerateQueryRequest) (*GenerateQueryResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GenerateQuery not implemented")
 }
 func (UnimplementedAIServiceServer) mustEmbedUnimplementedAIServiceServer() {}
 func (UnimplementedAIServiceServer) testEmbeddedByValue()                   {}
@@ -122,6 +152,24 @@ func _AIService_Ping_Handler(srv interface{}, ctx context.Context, dec func(inte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AIService_GenerateQuery_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GenerateQueryRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AIServiceServer).GenerateQuery(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AIService_GenerateQuery_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AIServiceServer).GenerateQuery(ctx, req.(*GenerateQueryRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AIService_ServiceDesc is the grpc.ServiceDesc for AIService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -132,6 +180,10 @@ var AIService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Ping",
 			Handler:    _AIService_Ping_Handler,
+		},
+		{
+			MethodName: "GenerateQuery",
+			Handler:    _AIService_GenerateQuery_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

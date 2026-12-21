@@ -101,6 +101,106 @@ export interface DataSourceDetail {
   relationships: DatasetRelationship[];
 }
 
+// --- Semantic layer / governed metrics (Phase 3) ------------------------
+
+export type MetricStatus = "draft" | "published" | "archived";
+export type Aggregation =
+  | "sum"
+  | "avg"
+  | "count"
+  | "count_distinct"
+  | "min"
+  | "max"
+  | "ratio";
+
+export interface MetricFilter {
+  column: string;
+  op: string;
+  value?: unknown;
+}
+
+export interface MetricMeasure {
+  aggregation: Aggregation;
+  column?: string;
+  filters?: MetricFilter[];
+}
+
+export interface MetricDefinition {
+  aggregation: Aggregation;
+  column?: string;
+  numerator?: MetricMeasure;
+  denominator?: MetricMeasure;
+  filters?: MetricFilter[];
+  time_column?: string;
+  format?: string;
+  unit?: string;
+}
+
+export interface Metric {
+  id: string;
+  metric_key: string;
+  display_name: string;
+  description: string;
+  status: MetricStatus;
+  dataset_id?: string;
+  dataset_label?: string;
+  source_id?: string;
+  source_name?: string;
+  owner_name?: string;
+  current_version: number;
+  definition?: MetricDefinition;
+  synonyms?: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MetricVersion {
+  version: number;
+  definition: MetricDefinition;
+  change_note?: string;
+  created_by_name?: string;
+  created_at: string;
+}
+
+export interface MetricDetail {
+  metric: Metric;
+  versions: MetricVersion[];
+  resolved_sql?: string;
+  resolved_sql_error?: string;
+}
+
+// --- AI Data Analyst (Phase 4) ------------------------------------------
+
+export interface AnalystOption {
+  label: string;
+  value: string;
+}
+
+export interface AnalystResult {
+  status: "answer" | "clarification" | "blocked" | "error";
+  question: string;
+  // clarification
+  clarification?: string;
+  options?: AnalystOption[];
+  // answer
+  title?: string;
+  explanation?: string;
+  assumptions?: string[];
+  metrics_used?: string[];
+  chart_type?: "bar" | "line" | "table" | "kpi";
+  sql?: string;
+  columns?: string[];
+  rows?: Record<string, unknown>[];
+  row_count?: number;
+  truncated?: boolean;
+  elapsed_ms?: number;
+  provider?: string;
+  prompt_version?: string;
+  // blocked / error
+  blocked_reason?: string;
+  error?: string;
+}
+
 /** serverFetch calls the API from a server component, forwarding the session. */
 export async function serverFetch(
   path: string,

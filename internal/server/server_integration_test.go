@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/business-lens/business-lens/internal/aiclient"
 	"github.com/business-lens/business-lens/internal/config"
 	"github.com/business-lens/business-lens/internal/server"
 	"github.com/business-lens/business-lens/internal/testdb"
@@ -18,10 +19,23 @@ import (
 
 func newTestServer(t *testing.T) *httptest.Server {
 	t.Helper()
+	return newTestServerAI(t, nil)
+}
+
+// newTestServerAI builds a test server with an injected AI generator (nil when
+// the analyst is not exercised). A fixed dev encryption key is set so the
+// credential cipher is available for source tests.
+func newTestServerAI(t *testing.T, ai aiclient.Generator) *httptest.Server {
+	t.Helper()
 	st, cleanup := testdb.Setup(t)
 	t.Cleanup(cleanup)
-	cfg := config.Config{Environment: "test", SessionTTL: time.Hour, InvitationTTL: time.Hour}
-	srv := server.New(st, slog.New(slog.NewTextHandler(io.Discard, nil)), cfg)
+	cfg := config.Config{
+		Environment:       "test",
+		SessionTTL:        time.Hour,
+		InvitationTTL:     time.Hour,
+		DataEncryptionKey: []byte("business-lens-dev-insecure-key!!"),
+	}
+	srv := server.New(st, slog.New(slog.NewTextHandler(io.Discard, nil)), cfg, ai)
 	ts := httptest.NewServer(srv.Routes())
 	t.Cleanup(ts.Close)
 	return ts

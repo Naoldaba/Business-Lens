@@ -50,6 +50,7 @@ exclude = '(^|[\\/])app[\\/]pb[\\/]'
 # are not strictly typed for our purposes.
 module = ["app.pb.*", "grpc.*", "grpc_health.*", "google.genai.*", "google.*"]
 ignore_missing_imports = true
+ignore_errors = true
 follow_imports = "skip"
 
 [[tool.mypy.overrides]]

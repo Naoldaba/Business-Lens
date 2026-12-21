@@ -27,8 +27,12 @@ if _version_not_supported:
 
 class AIServiceStub:
     """AIService is the interservice API the Python AI service exposes over gRPC.
-    Phase 0/1 define only Ping (identity + readiness, used by the Go backend's
-    smoke call and readiness probe). Phase 4 adds the analysis RPCs.
+    Ping is the identity/readiness call (Phase 0/1). GenerateQuery is the Phase 4
+    NL→SQL step: the AI service turns a natural-language question into either a
+    clarification (when the question is ambiguous) or a read-only SQL plan grounded
+    in the discovered schema and the governed semantic layer. Business rows never
+    cross this boundary — only schema/metric metadata and the SQL string do (the
+    Go backend owns the SQL safety gate and execution).
     """
 
     def __init__(self, channel):
@@ -42,17 +46,35 @@ class AIServiceStub:
                 request_serializer=ai__pb2.PingRequest.SerializeToString,
                 response_deserializer=ai__pb2.PingResponse.FromString,
                 _registered_method=True)
+        self.GenerateQuery = channel.unary_unary(
+                '/businesslens.v1.AIService/GenerateQuery',
+                request_serializer=ai__pb2.GenerateQueryRequest.SerializeToString,
+                response_deserializer=ai__pb2.GenerateQueryResponse.FromString,
+                _registered_method=True)
 
 
 class AIServiceServicer:
     """AIService is the interservice API the Python AI service exposes over gRPC.
-    Phase 0/1 define only Ping (identity + readiness, used by the Go backend's
-    smoke call and readiness probe). Phase 4 adds the analysis RPCs.
+    Ping is the identity/readiness call (Phase 0/1). GenerateQuery is the Phase 4
+    NL→SQL step: the AI service turns a natural-language question into either a
+    clarification (when the question is ambiguous) or a read-only SQL plan grounded
+    in the discovered schema and the governed semantic layer. Business rows never
+    cross this boundary — only schema/metric metadata and the SQL string do (the
+    Go backend owns the SQL safety gate and execution).
     """
 
     def Ping(self, request, context):
         """Ping returns the AI service's identity and mode. It is the cross-service
         health/smoke call.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def GenerateQuery(self, request, context):
+        """GenerateQuery performs question understanding + NL→SQL generation. It never
+        executes SQL and never guesses silently: an ambiguous question returns a
+        clarification instead of a query (spec §10).
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -66,6 +88,11 @@ def add_AIServiceServicer_to_server(servicer, server):
                     request_deserializer=ai__pb2.PingRequest.FromString,
                     response_serializer=ai__pb2.PingResponse.SerializeToString,
             ),
+            'GenerateQuery': grpc.unary_unary_rpc_method_handler(
+                    servicer.GenerateQuery,
+                    request_deserializer=ai__pb2.GenerateQueryRequest.FromString,
+                    response_serializer=ai__pb2.GenerateQueryResponse.SerializeToString,
+            ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
             'businesslens.v1.AIService', rpc_method_handlers)
@@ -76,8 +103,12 @@ def add_AIServiceServicer_to_server(servicer, server):
  # This class is part of an EXPERIMENTAL API.
 class AIService:
     """AIService is the interservice API the Python AI service exposes over gRPC.
-    Phase 0/1 define only Ping (identity + readiness, used by the Go backend's
-    smoke call and readiness probe). Phase 4 adds the analysis RPCs.
+    Ping is the identity/readiness call (Phase 0/1). GenerateQuery is the Phase 4
+    NL→SQL step: the AI service turns a natural-language question into either a
+    clarification (when the question is ambiguous) or a read-only SQL plan grounded
+    in the discovered schema and the governed semantic layer. Business rows never
+    cross this boundary — only schema/metric metadata and the SQL string do (the
+    Go backend owns the SQL safety gate and execution).
     """
 
     @staticmethod
@@ -97,6 +128,33 @@ class AIService:
             '/businesslens.v1.AIService/Ping',
             ai__pb2.PingRequest.SerializeToString,
             ai__pb2.PingResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def GenerateQuery(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/businesslens.v1.AIService/GenerateQuery',
+            ai__pb2.GenerateQueryRequest.SerializeToString,
+            ai__pb2.GenerateQueryResponse.FromString,
             options,
             channel_credentials,
             insecure,
