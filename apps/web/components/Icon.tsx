@@ -5,6 +5,7 @@ export type IconName =
   | "dashboard"
   | "data"
   | "metric"
+  | "saved"
   | "members"
   | "roles"
   | "alerts"
@@ -34,6 +35,7 @@ const paths: Record<IconName, JSX.Element> = {
       <circle cx="7.5" cy="7.5" r="1.5" />
     </>
   ),
+  saved: <path d="M6 3h12v18l-6-4-6 4V3z" />,
   members: (
     <>
       <circle cx="9" cy="8" r="3.5" />

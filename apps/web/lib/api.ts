@@ -36,6 +36,227 @@ export interface Me {
   organizations: { organization: OrgSummary; role: Role }[];
 }
 
+// --- Data sources (Phase 2) ---------------------------------------------
+
+export type SourceKind = "postgres" | "file";
+export type SourceStatus = "pending" | "connected" | "error";
+
+export interface DataSource {
+  id: string;
+  name: string;
+  kind: SourceKind;
+  status: SourceStatus;
+  host?: string;
+  port?: number;
+  database?: string;
+  db_username?: string;
+  ssl_mode?: string;
+  last_error?: string;
+  last_tested_at?: string;
+  last_synced_at?: string;
+  dataset_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DatasetColumn {
+  name: string;
+  ordinal: number;
+  data_type: string;
+  source_type?: string;
+  nullable: boolean;
+  is_primary_key: boolean;
+  references_dataset?: string;
+  references_column?: string;
+  null_count?: number;
+  distinct_count?: number;
+  sample_values?: string[];
+  quality_flags?: string[];
+}
+
+export interface Dataset {
+  id: string;
+  source_id: string;
+  schema_name?: string;
+  table_name: string;
+  display_name?: string;
+  kind: string;
+  row_count?: number;
+  quality?: { flags?: string[]; profiled_rows?: number };
+  columns?: DatasetColumn[];
+  created_at: string;
+}
+
+export interface DatasetRelationship {
+  constraint_name?: string;
+  from_dataset: string;
+  from_column: string;
+  to_dataset: string;
+  to_column: string;
+}
+
+export interface DataSourceDetail {
+  source: DataSource;
+  datasets: Dataset[];
+  relationships: DatasetRelationship[];
+}
+
+// --- Semantic layer / governed metrics (Phase 3) ------------------------
+
+export type MetricStatus = "draft" | "published" | "archived";
+export type Aggregation =
+  | "sum"
+  | "avg"
+  | "count"
+  | "count_distinct"
+  | "min"
+  | "max"
+  | "ratio";
+
+export interface MetricFilter {
+  column: string;
+  op: string;
+  value?: unknown;
+}
+
+export interface MetricMeasure {
+  aggregation: Aggregation;
+  column?: string;
+  filters?: MetricFilter[];
+}
+
+export interface MetricDefinition {
+  aggregation: Aggregation;
+  column?: string;
+  numerator?: MetricMeasure;
+  denominator?: MetricMeasure;
+  filters?: MetricFilter[];
+  time_column?: string;
+  format?: string;
+  unit?: string;
+}
+
+export interface Metric {
+  id: string;
+  metric_key: string;
+  display_name: string;
+  description: string;
+  status: MetricStatus;
+  dataset_id?: string;
+  dataset_label?: string;
+  source_id?: string;
+  source_name?: string;
+  owner_name?: string;
+  current_version: number;
+  definition?: MetricDefinition;
+  synonyms?: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MetricVersion {
+  version: number;
+  definition: MetricDefinition;
+  change_note?: string;
+  created_by_name?: string;
+  created_at: string;
+}
+
+export interface MetricDetail {
+  metric: Metric;
+  versions: MetricVersion[];
+  resolved_sql?: string;
+  resolved_sql_error?: string;
+}
+
+// --- AI Data Analyst (Phase 4) ------------------------------------------
+
+export interface AnalystOption {
+  label: string;
+  value: string;
+}
+
+// Phase 5 evidence: an answer traces to the source tables/fields it read and the
+// governed metrics it resolved.
+export interface EvidenceTable {
+  table: string;
+  dataset: string;
+  columns: string[];
+}
+
+export interface EvidenceMetric {
+  key: string;
+  display_name?: string;
+}
+
+export interface AnalystEvidence {
+  source_tables: EvidenceTable[];
+  metrics: EvidenceMetric[];
+  row_sample: number;
+  truncated: boolean;
+}
+
+export interface AnalystResult {
+  status: "answer" | "clarification" | "blocked" | "error";
+  question: string;
+  // clarification
+  clarification?: string;
+  options?: AnalystOption[];
+  // answer
+  title?: string;
+  explanation?: string;
+  assumptions?: string[];
+  metrics_used?: string[];
+  chart_type?: "bar" | "line" | "table" | "kpi";
+  sql?: string;
+  columns?: string[];
+  rows?: Record<string, unknown>[];
+  row_count?: number;
+  truncated?: boolean;
+  elapsed_ms?: number;
+  evidence?: AnalystEvidence;
+  provider?: string;
+  prompt_version?: string;
+  // blocked / error
+  blocked_reason?: string;
+  error?: string;
+  // Phase 6: the conversation this turn belongs to.
+  conversation_id?: string;
+  turn?: number;
+}
+
+// --- Conversations & saved analyses (Phase 6) ---------------------------
+
+export interface Conversation {
+  id: string;
+  source_id?: string;
+  source_name?: string;
+  title: string;
+  turn_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ConversationTurn {
+  id: string;
+  seq: number;
+  question: string;
+  result: AnalystResult;
+  created_at: string;
+}
+
+export interface SavedAnalysis {
+  id: string;
+  source_id?: string;
+  source_name?: string;
+  name: string;
+  question: string;
+  result?: AnalystResult;
+  created_by_name?: string;
+  created_at: string;
+  updated_at: string;
+}
+
 /** serverFetch calls the API from a server component, forwarding the session. */
 export async function serverFetch(
   path: string,

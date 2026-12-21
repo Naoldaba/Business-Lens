@@ -446,6 +446,84 @@ table.data tr:last-child td {
   gap: 16px;
 }
 
+/* ------------------------------------------------- Data sources (Phase 2) */
+.section-h {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  margin: 28px 0 12px;
+}
+.source-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+.source-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px;
+  color: inherit;
+  text-decoration: none;
+  transition:
+    border-color 0.12s ease,
+    background 0.12s ease;
+}
+.source-card:hover {
+  border-color: var(--border-strong);
+  background: #212121;
+  text-decoration: none;
+}
+.source-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.source-name {
+  font-size: 16px;
+  font-weight: 600;
+  margin-top: 2px;
+}
+.source-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+  word-break: break-all;
+}
+.source-error {
+  font-size: 12px;
+  color: var(--danger);
+  background: #2a1d22;
+  border-radius: var(--radius-sm);
+  padding: 6px 8px;
+}
+.source-card-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: auto;
+  padding-top: 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+  border-top: 1px solid var(--border);
+}
+.source-arrow {
+  color: var(--orange);
+}
+.dataset-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.dataset-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
 /* ============================================================ Auth layout
    Two-column marketing + auth pages (login / registration), per the Figma
    mockups docs/figma/login.png and registration.png. */
@@ -721,5 +799,435 @@ table.data tr:last-child td {
   }
   .brand-lockup .brand-sub {
     display: none;
+  }
+}
+
+/* ========================================= Semantic layer (Phase 3) */
+.metric-cols {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  gap: 16px;
+  align-items: start;
+}
+.defn {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: 8px 16px;
+  margin: 0;
+  font-size: 14px;
+}
+.defn dt {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.defn dd {
+  margin: 0;
+}
+.sql-block {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.55;
+  background: #121212;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 14px;
+  overflow-x: auto;
+  white-space: pre;
+  color: #d6d6d6;
+  margin: 0 0 10px;
+}
+.version-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.version-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.version-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+/* ========================================= AI Analyst (Phase 4) */
+.analyst-page {
+  max-width: 1240px;
+}
+.source-pill {
+  padding: 7px 12px;
+  font-size: 13px;
+}
+.ask-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 18px;
+}
+.ask-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ask-icon {
+  color: var(--orange);
+  font-weight: 700;
+}
+.ask-input {
+  flex: 1;
+  font: inherit;
+  font-size: 15px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: #121212;
+  color: var(--text);
+}
+.ask-input:focus {
+  outline: none;
+  border-color: var(--orange);
+  box-shadow: 0 0 0 2px var(--orange-dim);
+}
+.followups {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.chip {
+  font: inherit;
+  font-size: 13px;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.chip:hover {
+  color: var(--text);
+  border-color: var(--orange);
+}
+.chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.progress-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.progress-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-faint);
+  font-size: 14px;
+}
+.progress-step .progress-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+.progress-step.active {
+  color: var(--orange);
+}
+.progress-step.done {
+  color: var(--green);
+}
+.progress-ellipsis {
+  animation: pulse 1s ease-in-out infinite;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.clarify-card p,
+.answer-text {
+  color: var(--text);
+}
+
+.analyst-grid {
+  display: grid;
+  grid-template-columns: 1fr 400px;
+  gap: 16px;
+  align-items: start;
+}
+.answer-card {
+  min-height: 120px;
+}
+.answer-title {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 0 0 10px;
+}
+.answer-text {
+  font-size: 14.5px;
+  color: var(--text-muted);
+  margin: 0 0 18px;
+}
+.answer-viz {
+  margin-top: 8px;
+}
+
+/* single-series horizontal bars (data hue = orange) */
+.bars {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bar-row {
+  display: grid;
+  grid-template-columns: 150px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+.bar-label {
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bar-track {
+  background: #141414;
+  border-radius: 4px;
+  height: 18px;
+  overflow: hidden;
+}
+.bar-fill {
+  height: 100%;
+  background: var(--orange);
+  border-radius: 4px;
+  min-width: 3px;
+  transition: width 0.3s ease;
+}
+.bar-value {
+  color: var(--text);
+  font-size: 13px;
+  text-align: right;
+  min-width: 56px;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+table.data th.num,
+table.data td.num {
+  text-align: right;
+}
+
+.sql-card .sql-block {
+  max-height: 340px;
+}
+.sql-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.sql-edit {
+  width: 100%;
+  resize: vertical;
+  margin-bottom: 10px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.lineage-card {
+  margin-top: 16px;
+}
+.lineage-list {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+.lineage-list li::marker {
+  color: var(--green);
+}
+.provider-note {
+  font-size: 11px;
+  color: var(--text-faint);
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+/* ===================================== Phase 5/6: thread, evidence, viz */
+.thread {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.turn {
+  display: block;
+}
+.turn-q {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text);
+  margin-bottom: 12px;
+}
+
+.answer-badges {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.answer-toolbar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+.save-inline {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.save-input {
+  width: 220px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+/* chart ⇄ evidence-rows toggle */
+.viz-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0 12px;
+}
+.viz-title {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+.segmented {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: #141414;
+}
+.seg {
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 11px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+.seg:hover {
+  color: var(--text);
+}
+.seg.on {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* evidence: referenced fields */
+.evidence-fields {
+  margin-top: 6px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+.evidence-fields summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  list-style: revert;
+}
+.evidence-table {
+  margin-top: 10px;
+}
+.evidence-table-name {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 5px;
+}
+.evidence-cols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.field-chip {
+  font-size: 11px;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  background: #141414;
+}
+
+/* single-series time-series line chart (dataviz: one orange data hue) */
+.linechart-wrap {
+  width: 100%;
+}
+.linechart {
+  display: block;
+}
+.lc-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+.lc-axis {
+  fill: var(--text-muted);
+  font-size: 11px;
+  font-family: var(--font-sans);
+}
+.lc-area {
+  fill: var(--orange-dim);
+}
+.lc-line {
+  fill: none;
+  stroke: var(--orange);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.lc-dot {
+  fill: var(--orange);
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}
+.lc-endlabel {
+  fill: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: var(--font-mono);
+}
+
+@media (max-width: 1040px) {
+  .analyst-grid,
+  .metric-cols {
+    grid-template-columns: 1fr;
   }
 }

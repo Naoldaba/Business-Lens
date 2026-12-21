@@ -22,11 +22,20 @@ import (
 // boundary, mirroring the HTTP X-Correlation-ID header (spec §9).
 const correlationMetadataKey = "x-correlation-id"
 
+// Generator is the subset of the AI service the backend's analyst depends on.
+// Defining it here lets handlers take an interface (so it can be faked in
+// tests) while the concrete *Client remains the production implementation.
+type Generator interface {
+	GenerateQuery(ctx context.Context, req *aiv1.GenerateQueryRequest) (*aiv1.GenerateQueryResponse, error)
+}
+
 // Client talks to the Python AI service over gRPC.
 type Client struct {
 	conn *grpc.ClientConn
 	svc  aiv1.AIServiceClient
 }
+
+var _ Generator = (*Client)(nil)
 
 // New returns a Client for the AI service at addr (host:port). The underlying
 // connection is lazy, so this does not fail when the AI service is down —
@@ -69,4 +78,23 @@ func (c *Client) Ping(ctx context.Context) (PingResult, error) {
 		Model:   resp.GetModel(),
 		Mode:    resp.GetMode(),
 	}, nil
+}
+
+// GenerateQuery performs NL→SQL (Phase 4). The Go backend passes schema/metric
+// metadata and receives either a clarification or a SQL plan — never business
+// rows, which stay in the Go plane. It is exported through the aiv1 message
+// types directly so callers can build rich grounding context without a second
+// mapping layer; the request is bounded by a 60s timeout.
+func (c *Client) GenerateQuery(ctx context.Context, req *aiv1.GenerateQueryRequest) (*aiv1.GenerateQueryResponse, error) {
+	if cid := logging.CorrelationID(ctx); cid != "" {
+		ctx = metadata.AppendToOutgoingContext(ctx, correlationMetadataKey, cid)
+	}
+	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	defer cancel()
+
+	resp, err := c.svc.GenerateQuery(ctx, req)
+	if err != nil {
+		return nil, fmt.Errorf("aiclient: generate query: %w", err)
+	}
+	return resp, nil
 }

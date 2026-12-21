@@ -24,7 +24,7 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x08\x61i.proto\x12\x0f\x62usinesslens.v1\"\r\n\x0bPingRequest\"L\n\x0cPingResponse\x12\x0f\n\x07service\x18\x01 \x01(\t\x12\x0e\n\x06status\x18\x02 \x01(\t\x12\r\n\x05model\x18\x03 \x01(\t\x12\x0c\n\x04mode\x18\x04 \x01(\t2P\n\tAIService\x12\x43\n\x04Ping\x12\x1c.businesslens.v1.PingRequest\x1a\x1d.businesslens.v1.PingResponseBTZRgithub.com/business-lens/business-lens/proto/gen/go/businesslens/v1;businesslensv1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x08\x61i.proto\x12\x0f\x62usinesslens.v1\"\r\n\x0bPingRequest\"L\n\x0cPingResponse\x12\x0f\n\x07service\x18\x01 \x01(\t\x12\x0e\n\x06status\x18\x02 \x01(\t\x12\r\n\x05model\x18\x03 \x01(\t\x12\x0c\n\x04mode\x18\x04 \x01(\t\"t\n\rColumnContext\x12\x0c\n\x04name\x18\x01 \x01(\t\x12\x11\n\tdata_type\x18\x02 \x01(\t\x12\x13\n\x0b\x64\x65scription\x18\x03 \x01(\t\x12\x16\n\x0eis_primary_key\x18\x04 \x01(\x08\x12\x15\n\rsample_values\x18\x05 \x03(\t\"\xa9\x01\n\x0e\x44\x61tasetContext\x12\n\n\x02id\x18\x01 \x01(\t\x12\x0c\n\x04name\x18\x02 \x01(\t\x12\x16\n\x0equalified_name\x18\x03 \x01(\t\x12\x0c\n\x04kind\x18\x04 \x01(\t\x12\x11\n\trow_count\x18\x05 \x01(\x03\x12\x13\n\x0b\x64\x65scription\x18\x06 \x01(\t\x12/\n\x07\x63olumns\x18\x07 \x03(\x0b\x32\x1e.businesslens.v1.ColumnContext\"c\n\x13RelationshipContext\x12\x12\n\nfrom_table\x18\x01 \x01(\t\x12\x13\n\x0b\x66rom_column\x18\x02 \x01(\t\x12\x10\n\x08to_table\x18\x03 \x01(\t\x12\x11\n\tto_column\x18\x04 \x01(\t\"\x80\x01\n\rMetricContext\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\x14\n\x0c\x64isplay_name\x18\x02 \x01(\t\x12\x13\n\x0b\x64\x65scription\x18\x03 \x01(\t\x12\x14\n\x0c\x63ompiled_sql\x18\x04 \x01(\t\x12\x10\n\x08synonyms\x18\x05 \x03(\t\x12\x0f\n\x07\x64\x61taset\x18\x06 \x01(\t\"\x98\x02\n\x14GenerateQueryRequest\x12\x10\n\x08question\x18\x01 \x01(\t\x12\x0f\n\x07\x64ialect\x18\x02 \x01(\t\x12\x31\n\x08\x64\x61tasets\x18\x03 \x03(\x0b\x32\x1f.businesslens.v1.DatasetContext\x12;\n\rrelationships\x18\x04 \x03(\x0b\x32$.businesslens.v1.RelationshipContext\x12/\n\x07metrics\x18\x05 \x03(\x0b\x32\x1e.businesslens.v1.MetricContext\x12\x11\n\trow_limit\x18\x06 \x01(\x05\x12\x16\n\x0eprior_question\x18\x07 \x01(\t\x12\x11\n\tprior_sql\x18\x08 \x01(\t\"3\n\x13\x43larificationOption\x12\r\n\x05label\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\t\"\x9c\x02\n\x15GenerateQueryResponse\x12\x1b\n\x13needs_clarification\x18\x01 \x01(\x08\x12\x15\n\rclarification\x18\x02 \x01(\t\x12\x35\n\x07options\x18\x03 \x03(\x0b\x32$.businesslens.v1.ClarificationOption\x12\x0b\n\x03sql\x18\x04 \x01(\t\x12\r\n\x05title\x18\x05 \x01(\t\x12\x13\n\x0b\x65xplanation\x18\x06 \x01(\t\x12\x13\n\x0b\x61ssumptions\x18\x07 \x03(\t\x12\x14\n\x0cmetrics_used\x18\x08 \x03(\t\x12\x12\n\nchart_type\x18\t \x01(\t\x12\x10\n\x08provider\x18\n \x01(\t\x12\x16\n\x0eprompt_version\x18\x0b \x01(\t2\xb0\x01\n\tAIService\x12\x43\n\x04Ping\x12\x1c.businesslens.v1.PingRequest\x1a\x1d.businesslens.v1.PingResponse\x12^\n\rGenerateQuery\x12%.businesslens.v1.GenerateQueryRequest\x1a&.businesslens.v1.GenerateQueryResponseBTZRgithub.com/business-lens/business-lens/proto/gen/go/businesslens/v1;businesslensv1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -36,6 +36,20 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_PINGREQUEST']._serialized_end=42
   _globals['_PINGRESPONSE']._serialized_start=44
   _globals['_PINGRESPONSE']._serialized_end=120
-  _globals['_AISERVICE']._serialized_start=122
-  _globals['_AISERVICE']._serialized_end=202
+  _globals['_COLUMNCONTEXT']._serialized_start=122
+  _globals['_COLUMNCONTEXT']._serialized_end=238
+  _globals['_DATASETCONTEXT']._serialized_start=241
+  _globals['_DATASETCONTEXT']._serialized_end=410
+  _globals['_RELATIONSHIPCONTEXT']._serialized_start=412
+  _globals['_RELATIONSHIPCONTEXT']._serialized_end=511
+  _globals['_METRICCONTEXT']._serialized_start=514
+  _globals['_METRICCONTEXT']._serialized_end=642
+  _globals['_GENERATEQUERYREQUEST']._serialized_start=645
+  _globals['_GENERATEQUERYREQUEST']._serialized_end=925
+  _globals['_CLARIFICATIONOPTION']._serialized_start=927
+  _globals['_CLARIFICATIONOPTION']._serialized_end=978
+  _globals['_GENERATEQUERYRESPONSE']._serialized_start=981
+  _globals['_GENERATEQUERYRESPONSE']._serialized_end=1265
+  _globals['_AISERVICE']._serialized_start=1268
+  _globals['_AISERVICE']._serialized_end=1444
 # @@protoc_insertion_point(module_scope)

@@ -55,7 +55,7 @@ func main() {
 	}
 	defer st.Close()
 
-	api := server.New(st, logger, cfg)
+	api := server.New(st, logger, cfg, ai)
 
 	mux := http.NewServeMux()
 

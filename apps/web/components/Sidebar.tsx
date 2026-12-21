@@ -19,10 +19,11 @@ interface NavItem {
 // surfaces (landing in later phases) and a GOVERNANCE section for what Phase 1
 // ships. Items without an href are placeholders for upcoming phases.
 const workspace: NavItem[] = [
-  { label: "AI Data Analyst", icon: "analyst", soon: true },
+  { label: "AI Data Analyst", href: "/analyst", icon: "analyst" },
+  { label: "Saved Analyses", href: "/analyses", icon: "saved" },
   { label: "Dashboards", icon: "dashboard", soon: true },
-  { label: "Data Sources", icon: "data", soon: true },
-  { label: "Metric Catalog", icon: "metric", soon: true },
+  { label: "Data Sources", href: "/sources", icon: "data" },
+  { label: "Metric Catalog", href: "/metrics", icon: "metric" },
 ];
 
 const governance: NavItem[] = [

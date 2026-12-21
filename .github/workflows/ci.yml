@@ -62,6 +62,18 @@ jobs:
       - run: uv run mypy app
       - run: uv run pytest -q
 
+  evals:
+    name: NL→SQL evals
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+      - run: uv sync --project apps/ai
+      # Runs from the repo root so the `evals` package resolves, using the AI
+      # service's environment. Offline (stub) mode in CI; gates on accuracy
+      # (spec §9: no regression before a prompt/model change).
+      - run: uv run --project apps/ai python -m evals.run
+
   web:
     name: Frontend
     runs-on: ubuntu-latest
