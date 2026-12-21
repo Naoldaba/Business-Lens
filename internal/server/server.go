@@ -110,6 +110,29 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /v1/analyses/{id}", s.requirePermission(rbac.PermDataQuery, s.handleGetSavedAnalysis))
 	mux.HandleFunc("DELETE /v1/analyses/{id}", s.requirePermission(rbac.PermDataQuery, s.handleDeleteSavedAnalysis))
 
+	// --- Dashboards (Phase 7) ---
+	mux.HandleFunc("GET /v1/dashboards", s.requirePermission(rbac.PermDashboardsRead, s.handleListDashboards))
+	mux.HandleFunc("GET /v1/dashboards/{id}", s.requirePermission(rbac.PermDashboardsRead, s.handleGetDashboard))
+	mux.HandleFunc("POST /v1/dashboards", s.requirePermission(rbac.PermDashboardsManage, s.handleCreateDashboard))
+	mux.HandleFunc("PATCH /v1/dashboards/{id}", s.requirePermission(rbac.PermDashboardsManage, s.handleUpdateDashboard))
+	mux.HandleFunc("DELETE /v1/dashboards/{id}", s.requirePermission(rbac.PermDashboardsManage, s.handleDeleteDashboard))
+	mux.HandleFunc("POST /v1/dashboards/{id}/duplicate", s.requirePermission(rbac.PermDashboardsManage, s.handleDuplicateDashboard))
+	mux.HandleFunc("POST /v1/dashboards/{id}/tiles", s.requirePermission(rbac.PermDashboardsManage, s.handleAddTile))
+	mux.HandleFunc("POST /v1/dashboards/{id}/tiles/reorder", s.requirePermission(rbac.PermDashboardsManage, s.handleReorderTiles))
+	mux.HandleFunc("PATCH /v1/dashboards/{id}/tiles/{tileID}", s.requirePermission(rbac.PermDashboardsManage, s.handleUpdateTile))
+	mux.HandleFunc("DELETE /v1/dashboards/{id}/tiles/{tileID}", s.requirePermission(rbac.PermDashboardsManage, s.handleDeleteTile))
+
+	// --- KPI alerts & AI weekly summaries (Phase 8) ---
+	mux.HandleFunc("GET /v1/alerts", s.requirePermission(rbac.PermAlertsRead, s.handleListAlerts))
+	mux.HandleFunc("POST /v1/alerts", s.requirePermission(rbac.PermAlertsManage, s.handleCreateAlert))
+	mux.HandleFunc("PATCH /v1/alerts/{id}", s.requirePermission(rbac.PermAlertsManage, s.handleUpdateAlert))
+	mux.HandleFunc("DELETE /v1/alerts/{id}", s.requirePermission(rbac.PermAlertsManage, s.handleDeleteAlert))
+	mux.HandleFunc("POST /v1/alerts/{id}/run", s.requirePermission(rbac.PermAlertsManage, s.handleRunAlert))
+	mux.HandleFunc("GET /v1/alerts/events", s.requirePermission(rbac.PermAlertsRead, s.handleListAlertEvents))
+	mux.HandleFunc("POST /v1/alerts/events/{id}/acknowledge", s.requirePermission(rbac.PermAlertsRead, s.handleAcknowledgeEvent))
+	mux.HandleFunc("GET /v1/summaries/weekly", s.requirePermission(rbac.PermAlertsRead, s.handleGetWeeklySummary))
+	mux.HandleFunc("POST /v1/summaries/weekly", s.requirePermission(rbac.PermAlertsManage, s.handleGenerateWeeklySummary))
+
 	// authenticate runs on every request to populate the caller context; it
 	// never blocks (requireAuth / requirePermission do the gating).
 	return s.authenticate(mux)

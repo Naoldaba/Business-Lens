@@ -1225,9 +1225,128 @@ table.data td.num {
   font-family: var(--font-mono);
 }
 
+/* ===================================== Dashboards (Phase 7) */
+.board-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+/* responsive 6-col tile grid: third = 2 cols, half = 3, full = 6 */
+.tile-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 16px;
+}
+.tile {
+  grid-column: span 6;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px;
+  min-width: 0;
+}
+.tile-third {
+  grid-column: span 2;
+}
+.tile-half {
+  grid-column: span 3;
+}
+.tile-full {
+  grid-column: span 6;
+}
+.tile-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+.tile-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+.tile-subtitle {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+.tile-body {
+  min-width: 0;
+  overflow-x: auto;
+}
+.tile-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.tile-tools .link-btn {
+  font-size: 12px;
+  text-transform: capitalize;
+}
+.tile-tools .link-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* AI weekly summary banner (Figma: dashboards.png) */
+.summary-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.summary-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.summary-headline {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+}
+.summary-text {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+
+/* add-tile / create-subscription builder panel */
+.add-tile {
+  margin-bottom: 18px;
+}
+.add-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.add-tile-foot {
+  display: flex;
+  gap: 10px;
+}
+
 @media (max-width: 1040px) {
   .analyst-grid,
   .metric-cols {
     grid-template-columns: 1fr;
+  }
+  .tile-third {
+    grid-column: span 3;
+  }
+}
+@media (max-width: 720px) {
+  .tile-third,
+  .tile-half {
+    grid-column: span 6;
   }
 }

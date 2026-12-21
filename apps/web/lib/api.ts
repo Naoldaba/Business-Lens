@@ -257,6 +257,121 @@ export interface SavedAnalysis {
   updated_at: string;
 }
 
+// --- Dashboards (Phase 7) -----------------------------------------------
+
+export type DashboardVisibility = "private" | "org";
+export type TileType = "kpi" | "chart" | "table" | "analysis" | "summary";
+export type TileWidth = "third" | "half" | "full";
+
+export interface Dashboard {
+  id: string;
+  name: string;
+  description: string;
+  visibility: DashboardVisibility;
+  filters?: Record<string, unknown>;
+  tile_count: number;
+  created_by_name?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TileConfig {
+  chart_type?: "bar" | "line" | "table" | "kpi";
+  time_grain?: "day" | "week" | "month" | "quarter" | "year";
+  group_by?: string[];
+}
+
+// A summary tile's resolved data (the latest weekly summary).
+export interface TileSummaryData {
+  headline: string;
+  summary: string;
+  period_start: string;
+  period_end: string;
+}
+
+export interface DashboardTile {
+  id: string;
+  seq: number;
+  tile_type: TileType;
+  title: string;
+  subtitle: string;
+  width: TileWidth;
+  metric_id?: string;
+  metric_key?: string;
+  analysis_id?: string;
+  config?: TileConfig;
+  // Resolved at view time: an AnalystResult for metric/analysis tiles, a weekly
+  // summary for a summary tile. Undefined when the governed object is gone.
+  data?: AnalystResult | TileSummaryData;
+}
+
+export interface DashboardDetail {
+  dashboard: Dashboard;
+  tiles: DashboardTile[];
+}
+
+// --- KPI alerts & weekly summaries (Phase 8) ----------------------------
+
+export type AlertComparison = "gt" | "gte" | "lt" | "lte" | "eq" | "neq";
+export type AlertCadence = "hourly" | "daily" | "weekly";
+
+export interface Alert {
+  id: string;
+  metric_id: string;
+  metric_key?: string;
+  metric_name?: string;
+  name: string;
+  comparison: AlertComparison;
+  threshold: number;
+  cadence: AlertCadence;
+  recipients: string[];
+  enabled: boolean;
+  last_value?: number;
+  last_evaluated_at?: string;
+  next_run_at?: string;
+  created_by_name?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AlertEvent {
+  id: string;
+  alert_id: string;
+  alert_name?: string;
+  metric_key?: string;
+  period_key: string;
+  status: "breach" | "ok";
+  value?: number;
+  threshold: number;
+  comparison: AlertComparison;
+  message: string;
+  acknowledged: boolean;
+  created_at: string;
+}
+
+export interface WeeklySummary {
+  id: string;
+  period_start: string;
+  period_end: string;
+  headline: string;
+  summary: string;
+  payload?: {
+    metrics?: {
+      metric_key: string;
+      display_name: string;
+      source_name?: string;
+      format?: string;
+      current?: number;
+      prior?: number;
+      delta_pct?: number;
+      sql?: string;
+    }[];
+    period_start?: string;
+    period_end?: string;
+  };
+  created_at: string;
+}
+
 /** serverFetch calls the API from a server component, forwarding the session. */
 export async function serverFetch(
   path: string,

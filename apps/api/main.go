@@ -57,6 +57,12 @@ func main() {
 
 	api := server.New(st, logger, cfg, ai)
 
+	// Phase 8: the in-process scheduler evaluates due KPI alerts and generates
+	// weekly summaries. It stops with ctx on shutdown.
+	if cfg.SchedulerEnabled {
+		api.StartScheduler(ctx)
+	}
+
 	mux := http.NewServeMux()
 
 	// Liveness: the process is up.
