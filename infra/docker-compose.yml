@@ -104,6 +104,9 @@ services:
       # Security is enforced (the superuser owner would bypass it).
       DATABASE_URL: postgres://bl_app:${APP_DB_PASSWORD:-app_change_me_in_dev}@postgres:5432/${POSTGRES_DB:-business_lens}?sslmode=disable
       REDIS_URL: redis://redis:6379/0
+      # Master key that envelope-encrypts data-source credentials (Phase 2).
+      # Dev default is insecure; set DATA_ENCRYPTION_KEY in .env for anything real.
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:-}
     ports:
       - "8080:8080"
     depends_on:

@@ -21,7 +21,7 @@ interface NavItem {
 const workspace: NavItem[] = [
   { label: "AI Data Analyst", icon: "analyst", soon: true },
   { label: "Dashboards", icon: "dashboard", soon: true },
-  { label: "Data Sources", icon: "data", soon: true },
+  { label: "Data Sources", href: "/sources", icon: "data" },
   { label: "Metric Catalog", icon: "metric", soon: true },
 ];
 

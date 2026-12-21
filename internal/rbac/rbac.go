@@ -48,6 +48,11 @@ const (
 	// Audit log.
 	PermAuditRead Permission = "audit.read"
 
+	// Data sources (Phase 2): connecting/importing sources and browsing the
+	// discovered catalog.
+	PermSourcesRead   Permission = "sources.read"
+	PermSourcesManage Permission = "sources.manage"
+
 	// Data access (used from Phase 2 onward; defined here so the matrix is
 	// complete and roles are meaningful immediately).
 	PermDataQuery     Permission = "data.query"
@@ -65,6 +70,8 @@ var grants = map[Role]map[Permission]bool{
 		PermMembersRead:   true,
 		PermMembersManage: true,
 		PermAuditRead:     true,
+		PermSourcesRead:   true,
+		PermSourcesManage: true,
 		PermDataQuery:     true,
 		PermMetricsRead:   true,
 		PermMetricsManage: true,
@@ -72,14 +79,19 @@ var grants = map[Role]map[Permission]bool{
 	RoleAnalyst: {
 		PermOrgRead:     true,
 		PermMembersRead: true,
-		PermDataQuery:   true,
-		PermMetricsRead: true,
+		PermSourcesRead: true,
+		// Analysts connect sources and import files to analyze; read-only
+		// enforcement and audit make this safe (spec §4).
+		PermSourcesManage: true,
+		PermDataQuery:     true,
+		PermMetricsRead:   true,
 		// Analysts propose metric definitions; governance (publishing) is
 		// admin-gated in the semantic layer (Phase 3).
 		PermMetricsManage: true,
 	},
 	RoleViewer: {
 		PermOrgRead:     true,
+		PermSourcesRead: true,
 		PermDataQuery:   true,
 		PermMetricsRead: true,
 	},
@@ -107,6 +119,7 @@ var allPermissions = []Permission{
 	PermOrgRead, PermOrgManage,
 	PermMembersRead, PermMembersManage,
 	PermAuditRead,
+	PermSourcesRead, PermSourcesManage,
 	PermDataQuery, PermMetricsRead, PermMetricsManage,
 }
 

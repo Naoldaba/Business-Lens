@@ -36,6 +36,71 @@ export interface Me {
   organizations: { organization: OrgSummary; role: Role }[];
 }
 
+// --- Data sources (Phase 2) ---------------------------------------------
+
+export type SourceKind = "postgres" | "file";
+export type SourceStatus = "pending" | "connected" | "error";
+
+export interface DataSource {
+  id: string;
+  name: string;
+  kind: SourceKind;
+  status: SourceStatus;
+  host?: string;
+  port?: number;
+  database?: string;
+  db_username?: string;
+  ssl_mode?: string;
+  last_error?: string;
+  last_tested_at?: string;
+  last_synced_at?: string;
+  dataset_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DatasetColumn {
+  name: string;
+  ordinal: number;
+  data_type: string;
+  source_type?: string;
+  nullable: boolean;
+  is_primary_key: boolean;
+  references_dataset?: string;
+  references_column?: string;
+  null_count?: number;
+  distinct_count?: number;
+  sample_values?: string[];
+  quality_flags?: string[];
+}
+
+export interface Dataset {
+  id: string;
+  source_id: string;
+  schema_name?: string;
+  table_name: string;
+  display_name?: string;
+  kind: string;
+  row_count?: number;
+  quality?: { flags?: string[]; profiled_rows?: number };
+  columns?: DatasetColumn[];
+  created_at: string;
+}
+
+export interface DatasetRelationship {
+  constraint_name?: string;
+  from_dataset: string;
+  from_column: string;
+  to_dataset: string;
+  to_column: string;
+}
+
+export interface DataSourceDetail {
+  source: DataSource;
+  datasets: Dataset[];
+  relationships: DatasetRelationship[];
+}
+
 /** serverFetch calls the API from a server component, forwarding the session. */
 export async function serverFetch(
   path: string,

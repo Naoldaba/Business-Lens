@@ -10,6 +10,7 @@ import (
 
 	"github.com/business-lens/business-lens/internal/config"
 	"github.com/business-lens/business-lens/internal/rbac"
+	"github.com/business-lens/business-lens/internal/secrets"
 	"github.com/business-lens/business-lens/internal/store"
 )
 
@@ -22,11 +23,18 @@ type Server struct {
 	store  *store.Store
 	logger *slog.Logger
 	cfg    config.Config
+	cipher *secrets.Cipher
 }
 
-// New builds a Server.
+// New builds a Server. A failure to construct the credential cipher is logged
+// and leaves cipher nil; source-credential handlers then return a clear error
+// rather than operating without encryption.
 func New(st *store.Store, logger *slog.Logger, cfg config.Config) *Server {
-	return &Server{store: st, logger: logger, cfg: cfg}
+	cipher, err := secrets.NewCipher(cfg.DataEncryptionKey)
+	if err != nil {
+		logger.Error("credential encryption disabled: invalid DATA_ENCRYPTION_KEY", "error", err)
+	}
+	return &Server{store: st, logger: logger, cfg: cfg, cipher: cipher}
 }
 
 // Routes returns the HTTP handler for the API, with authentication applied to
@@ -62,6 +70,15 @@ func (s *Server) Routes() http.Handler {
 
 	// --- Audit ---
 	mux.HandleFunc("GET /v1/audit", s.requirePermission(rbac.PermAuditRead, s.handleListAudit))
+
+	// --- Data sources (Phase 2) ---
+	mux.HandleFunc("GET /v1/sources", s.requirePermission(rbac.PermSourcesRead, s.handleListSources))
+	mux.HandleFunc("GET /v1/sources/{id}", s.requirePermission(rbac.PermSourcesRead, s.handleGetSource))
+	mux.HandleFunc("GET /v1/datasets/{id}/sample", s.requirePermission(rbac.PermSourcesRead, s.handleDatasetSample))
+	mux.HandleFunc("POST /v1/sources/postgres", s.requirePermission(rbac.PermSourcesManage, s.handleCreatePostgresSource))
+	mux.HandleFunc("POST /v1/sources/files", s.requirePermission(rbac.PermSourcesManage, s.handleImportFile))
+	mux.HandleFunc("POST /v1/sources/{id}/sync", s.requirePermission(rbac.PermSourcesManage, s.handleSyncSource))
+	mux.HandleFunc("DELETE /v1/sources/{id}", s.requirePermission(rbac.PermSourcesManage, s.handleDeleteSource))
 
 	// authenticate runs on every request to populate the caller context; it
 	// never blocks (requireAuth / requirePermission do the gating).

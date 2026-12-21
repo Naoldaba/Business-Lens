@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
+
+	"github.com/business-lens/business-lens/internal/secrets"
 )
 
 // LoadDotenv loads environment variables from a .env file into the process
@@ -47,6 +49,13 @@ type Config struct {
 	SessionTTL time.Duration
 	// InvitationTTL is how long an invitation token stays valid.
 	InvitationTTL time.Duration
+
+	// DataEncryptionKey is the 32-byte master key (KEK) that wraps data-source
+	// credentials at rest (internal/secrets). Supplied as base64 in
+	// DATA_ENCRYPTION_KEY. In development an unset key falls back to a fixed,
+	// clearly-insecure dev key so the stack runs locally; production requires a
+	// real key (Load returns an error if it is missing or malformed).
+	DataEncryptionKey []byte
 }
 
 // Load reads configuration from a .env file (if present) and the environment,
@@ -79,7 +88,35 @@ func Load() (Config, error) {
 		SessionTTL:    time.Duration(sessionHours) * time.Hour,
 		InvitationTTL: time.Duration(inviteHours) * time.Hour,
 	}
+
+	key, err := loadEncryptionKey(cfg.IsProduction())
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.DataEncryptionKey = key
+
 	return cfg, nil
+}
+
+// devEncryptionKey is a fixed 32-byte key used only outside production so local
+// development works without configuration. It is intentionally not a secret.
+var devEncryptionKey = []byte("business-lens-dev-insecure-key!!") // 32 bytes
+
+// loadEncryptionKey decodes DATA_ENCRYPTION_KEY (base64 of 32 bytes). In
+// production it is required; elsewhere it falls back to the dev key.
+func loadEncryptionKey(production bool) ([]byte, error) {
+	raw := env("DATA_ENCRYPTION_KEY", "")
+	if raw == "" {
+		if production {
+			return nil, fmt.Errorf("config: DATA_ENCRYPTION_KEY is required in production")
+		}
+		return devEncryptionKey, nil
+	}
+	key, err := secrets.DecodeKey(raw)
+	if err != nil {
+		return nil, fmt.Errorf("config: DATA_ENCRYPTION_KEY: %w", err)
+	}
+	return key, nil
 }
 
 // Addr returns the host:port the HTTP server should bind to.

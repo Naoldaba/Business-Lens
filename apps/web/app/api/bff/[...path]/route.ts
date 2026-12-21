@@ -24,8 +24,10 @@ async function proxy(req: NextRequest, path: string[]): Promise<Response> {
   if (corr) headers.set("x-correlation-id", corr);
 
   const method = req.method;
+  // Forward the body as raw bytes, not text, so binary uploads (e.g. .xlsx file
+  // imports) pass through the proxy intact.
   const body =
-    method === "GET" || method === "HEAD" ? undefined : await req.text();
+    method === "GET" || method === "HEAD" ? undefined : await req.arrayBuffer();
 
   const apiRes = await fetch(target, {
     method,
