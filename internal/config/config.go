@@ -50,6 +50,13 @@ type Config struct {
 	// InvitationTTL is how long an invitation token stays valid.
 	InvitationTTL time.Duration
 
+	// SchedulerEnabled turns the in-process alert/summary scheduler on (Phase 8).
+	// Enabled by default; set SCHEDULER_ENABLED=false to run the API without it
+	// (e.g. when a dedicated worker owns scheduling).
+	SchedulerEnabled bool
+	// SchedulerInterval is how often the scheduler scans for due alerts.
+	SchedulerInterval time.Duration
+
 	// DataEncryptionKey is the 32-byte master key (KEK) that wraps data-source
 	// credentials at rest (internal/secrets). Supplied as base64 in
 	// DATA_ENCRYPTION_KEY. In development an unset key falls back to a fixed,
@@ -75,18 +82,24 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	schedSecs, err := envInt("SCHEDULER_INTERVAL_SECONDS", 60)
+	if err != nil {
+		return Config{}, err
+	}
 
 	cfg := Config{
-		Environment:   env("ENVIRONMENT", "development"),
-		Host:          env("API_HOST", "0.0.0.0"),
-		Port:          port,
-		LogLevel:      env("LOG_LEVEL", "info"),
-		LogFormat:     env("LOG_FORMAT", "json"),
-		AIGRPCAddr:    env("AI_GRPC_ADDR", "localhost:9001"),
-		DatabaseURL:   env("DATABASE_URL", ""),
-		RedisURL:      env("REDIS_URL", ""),
-		SessionTTL:    time.Duration(sessionHours) * time.Hour,
-		InvitationTTL: time.Duration(inviteHours) * time.Hour,
+		Environment:       env("ENVIRONMENT", "development"),
+		Host:              env("API_HOST", "0.0.0.0"),
+		Port:              port,
+		LogLevel:          env("LOG_LEVEL", "info"),
+		LogFormat:         env("LOG_FORMAT", "json"),
+		AIGRPCAddr:        env("AI_GRPC_ADDR", "localhost:9001"),
+		DatabaseURL:       env("DATABASE_URL", ""),
+		RedisURL:          env("REDIS_URL", ""),
+		SessionTTL:        time.Duration(sessionHours) * time.Hour,
+		InvitationTTL:     time.Duration(inviteHours) * time.Hour,
+		SchedulerEnabled:  envBool("SCHEDULER_ENABLED", true),
+		SchedulerInterval: time.Duration(schedSecs) * time.Second,
 	}
 
 	key, err := loadEncryptionKey(cfg.IsProduction())
@@ -133,6 +146,21 @@ func env(key, def string) string {
 		return v
 	}
 	return def
+}
+
+func envBool(key string, def bool) bool {
+	v, ok := os.LookupEnv(key)
+	if !ok || v == "" {
+		return def
+	}
+	switch v {
+	case "1", "true", "TRUE", "True", "yes", "on":
+		return true
+	case "0", "false", "FALSE", "False", "no", "off":
+		return false
+	default:
+		return def
+	}
 }
 
 func envInt(key string, def int) (int, error) {

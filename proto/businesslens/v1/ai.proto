@@ -25,6 +25,13 @@ service AIService {
   // executes SQL and never guesses silently: an ambiguous question returns a
   // clarification instead of a query (spec §10).
   rpc GenerateQuery(GenerateQueryRequest) returns (GenerateQueryResponse);
+
+  // DetectInsights performs automated insight / anomaly detection (Phase 9) over
+  // already-aggregated governed-metric series. Business rows never cross this
+  // boundary: the Go plane resolves each metric to a bounded time series through
+  // the semantic layer and sends only the aggregated points. Every signal is a
+  // statistical hypothesis, never a confirmed cause (spec §10).
+  rpc DetectInsights(DetectInsightsRequest) returns (DetectInsightsResponse);
 }
 
 message PingRequest {}
@@ -114,4 +121,60 @@ message GenerateQueryResponse {
   string chart_type = 9;          // bar | line | table | kpi
   string provider = 10;           // LLM provider that produced it, or "stub"
   string prompt_version = 11;     // versioned prompt id (spec §9)
+}
+
+// ---------------------------------------------------------------- Phase 9
+
+// SeriesPoint is one bucketed observation of a governed metric: the period label
+// (an ISO date for the bucket start) and the aggregated value.
+message SeriesPoint {
+  string period = 1;
+  double value = 2;
+}
+
+// MetricSeries is one governed metric's aggregated time series plus the hints the
+// detector needs to phrase its findings. These are computed figures, not business
+// rows — the sensitive-data path stays in the Go plane.
+message MetricSeries {
+  string metric_key = 1;
+  string display_name = 2;
+  string format = 3; // currency | percent | number | integer
+  string unit = 4;
+  string grain = 5;  // day | week | month | quarter | year
+  repeated SeriesPoint points = 6;
+  // Optional governed target/budget for actuals-vs-target comparison.
+  bool has_target = 7;
+  double target = 8;
+  string target_comparison = 9; // gte (at least) | lte (at most)
+}
+
+message DetectInsightsRequest {
+  repeated MetricSeries series = 1;
+  // z-score threshold for spike/drop/outlier detection (default 2.5 when <= 0).
+  double sensitivity = 2;
+}
+
+// DetectedInsight is one statistical signal. is_hypothesis is always true: the
+// detector reports what the numbers show, never why (spec §7, §10). Severity is
+// a triage hint (info | warning | critical), not a judgement of cause.
+message DetectedInsight {
+  string metric_key = 1;
+  // spike | drop | outlier | trend_up | trend_down | vs_target | vs_prior |
+  // correlation | seasonality
+  string kind = 2;
+  string severity = 3;
+  string headline = 4;
+  string detail = 5;
+  bool is_hypothesis = 6;
+  double value = 7;
+  double baseline = 8;
+  double delta_pct = 9;
+  double score = 10;   // z-score, |slope| confidence (r²), or |correlation|
+  string period = 11;  // the period the signal is anchored to
+  string related_metric_key = 12; // for correlation signals
+}
+
+message DetectInsightsResponse {
+  repeated DetectedInsight insights = 1;
+  string method_version = 2; // versioned detection method id (spec §9)
 }

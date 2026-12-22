@@ -27,6 +27,9 @@ const correlationMetadataKey = "x-correlation-id"
 // tests) while the concrete *Client remains the production implementation.
 type Generator interface {
 	GenerateQuery(ctx context.Context, req *aiv1.GenerateQueryRequest) (*aiv1.GenerateQueryResponse, error)
+	// DetectInsights runs automated insight / anomaly detection (Phase 9) over
+	// aggregated governed-metric series; it never receives business rows.
+	DetectInsights(ctx context.Context, req *aiv1.DetectInsightsRequest) (*aiv1.DetectInsightsResponse, error)
 }
 
 // Client talks to the Python AI service over gRPC.
@@ -95,6 +98,24 @@ func (c *Client) GenerateQuery(ctx context.Context, req *aiv1.GenerateQueryReque
 	resp, err := c.svc.GenerateQuery(ctx, req)
 	if err != nil {
 		return nil, fmt.Errorf("aiclient: generate query: %w", err)
+	}
+	return resp, nil
+}
+
+// DetectInsights performs automated insight / anomaly detection (Phase 9). The
+// Go backend resolves each governed metric to a bounded, aggregated time series
+// and sends only those figures — never business rows. Detection is deterministic
+// and fast, so a 30s timeout is ample.
+func (c *Client) DetectInsights(ctx context.Context, req *aiv1.DetectInsightsRequest) (*aiv1.DetectInsightsResponse, error) {
+	if cid := logging.CorrelationID(ctx); cid != "" {
+		ctx = metadata.AppendToOutgoingContext(ctx, correlationMetadataKey, cid)
+	}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+
+	resp, err := c.svc.DetectInsights(ctx, req)
+	if err != nil {
+		return nil, fmt.Errorf("aiclient: detect insights: %w", err)
 	}
 	return resp, nil
 }

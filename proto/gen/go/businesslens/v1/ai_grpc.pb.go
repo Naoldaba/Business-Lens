@@ -25,8 +25,9 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	AIService_Ping_FullMethodName          = "/businesslens.v1.AIService/Ping"
-	AIService_GenerateQuery_FullMethodName = "/businesslens.v1.AIService/GenerateQuery"
+	AIService_Ping_FullMethodName           = "/businesslens.v1.AIService/Ping"
+	AIService_GenerateQuery_FullMethodName  = "/businesslens.v1.AIService/GenerateQuery"
+	AIService_DetectInsights_FullMethodName = "/businesslens.v1.AIService/DetectInsights"
 )
 
 // AIServiceClient is the client API for AIService service.
@@ -48,6 +49,12 @@ type AIServiceClient interface {
 	// executes SQL and never guesses silently: an ambiguous question returns a
 	// clarification instead of a query (spec §10).
 	GenerateQuery(ctx context.Context, in *GenerateQueryRequest, opts ...grpc.CallOption) (*GenerateQueryResponse, error)
+	// DetectInsights performs automated insight / anomaly detection (Phase 9) over
+	// already-aggregated governed-metric series. Business rows never cross this
+	// boundary: the Go plane resolves each metric to a bounded time series through
+	// the semantic layer and sends only the aggregated points. Every signal is a
+	// statistical hypothesis, never a confirmed cause (spec §10).
+	DetectInsights(ctx context.Context, in *DetectInsightsRequest, opts ...grpc.CallOption) (*DetectInsightsResponse, error)
 }
 
 type aIServiceClient struct {
@@ -78,6 +85,16 @@ func (c *aIServiceClient) GenerateQuery(ctx context.Context, in *GenerateQueryRe
 	return out, nil
 }
 
+func (c *aIServiceClient) DetectInsights(ctx context.Context, in *DetectInsightsRequest, opts ...grpc.CallOption) (*DetectInsightsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DetectInsightsResponse)
+	err := c.cc.Invoke(ctx, AIService_DetectInsights_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AIServiceServer is the server API for AIService service.
 // All implementations must embed UnimplementedAIServiceServer
 // for forward compatibility.
@@ -97,6 +114,12 @@ type AIServiceServer interface {
 	// executes SQL and never guesses silently: an ambiguous question returns a
 	// clarification instead of a query (spec §10).
 	GenerateQuery(context.Context, *GenerateQueryRequest) (*GenerateQueryResponse, error)
+	// DetectInsights performs automated insight / anomaly detection (Phase 9) over
+	// already-aggregated governed-metric series. Business rows never cross this
+	// boundary: the Go plane resolves each metric to a bounded time series through
+	// the semantic layer and sends only the aggregated points. Every signal is a
+	// statistical hypothesis, never a confirmed cause (spec §10).
+	DetectInsights(context.Context, *DetectInsightsRequest) (*DetectInsightsResponse, error)
 	mustEmbedUnimplementedAIServiceServer()
 }
 
@@ -112,6 +135,9 @@ func (UnimplementedAIServiceServer) Ping(context.Context, *PingRequest) (*PingRe
 }
 func (UnimplementedAIServiceServer) GenerateQuery(context.Context, *GenerateQueryRequest) (*GenerateQueryResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GenerateQuery not implemented")
+}
+func (UnimplementedAIServiceServer) DetectInsights(context.Context, *DetectInsightsRequest) (*DetectInsightsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method DetectInsights not implemented")
 }
 func (UnimplementedAIServiceServer) mustEmbedUnimplementedAIServiceServer() {}
 func (UnimplementedAIServiceServer) testEmbeddedByValue()                   {}
@@ -170,6 +196,24 @@ func _AIService_GenerateQuery_Handler(srv interface{}, ctx context.Context, dec 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AIService_DetectInsights_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DetectInsightsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AIServiceServer).DetectInsights(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AIService_DetectInsights_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AIServiceServer).DetectInsights(ctx, req.(*DetectInsightsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AIService_ServiceDesc is the grpc.ServiceDesc for AIService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -184,6 +228,10 @@ var AIService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GenerateQuery",
 			Handler:    _AIService_GenerateQuery_Handler,
+		},
+		{
+			MethodName: "DetectInsights",
+			Handler:    _AIService_DetectInsights_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

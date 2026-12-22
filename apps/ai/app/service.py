@@ -10,6 +10,7 @@ from typing import Any
 
 from app.analyst import generate_query
 from app.config import Settings
+from app.insights import detect_insights
 from app.pb import ai_pb2, ai_pb2_grpc
 from app.providers import LLMProvider
 
@@ -57,4 +58,33 @@ class AIServicer(ai_pb2_grpc.AIServiceServicer):
             chart_type=plan.chart_type,
             provider=plan.provider,
             prompt_version=plan.prompt_version,
+        )
+
+    def DetectInsights(self, request: Any, context: Any) -> Any:  # noqa: N802 (gRPC name)
+        """Surface statistical signals over aggregated governed-metric series.
+
+        Detection is deterministic and offline: it needs no LLM and no business
+        rows, only the computed series the Go plane sends. Every signal is a
+        hypothesis, never a confirmed cause (spec §10).
+        """
+        insights, method_version = detect_insights(request)
+        return ai_pb2.DetectInsightsResponse(
+            method_version=method_version,
+            insights=[
+                ai_pb2.DetectedInsight(
+                    metric_key=i.metric_key,
+                    kind=i.kind,
+                    severity=i.severity,
+                    headline=i.headline,
+                    detail=i.detail,
+                    is_hypothesis=i.is_hypothesis,
+                    value=i.value,
+                    baseline=i.baseline,
+                    delta_pct=i.delta_pct,
+                    score=i.score,
+                    period=i.period,
+                    related_metric_key=i.related_metric_key,
+                )
+                for i in insights
+            ],
         )

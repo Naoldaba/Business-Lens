@@ -22,6 +22,12 @@ func (f fakeAI) GenerateQuery(_ context.Context, req *aiv1.GenerateQueryRequest)
 	return f.fn(req), nil
 }
 
+// DetectInsights is a no-op for analyst tests (Phase 9 detection is exercised
+// separately); it satisfies the aiclient.Generator interface.
+func (f fakeAI) DetectInsights(_ context.Context, _ *aiv1.DetectInsightsRequest) (*aiv1.DetectInsightsResponse, error) {
+	return &aiv1.DetectInsightsResponse{}, nil
+}
+
 // signupAdmin creates an org+admin over HTTP and returns the authed client.
 func signupAdmin(t *testing.T, ts string) *http.Client {
 	t.Helper()

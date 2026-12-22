@@ -20,6 +20,10 @@ func (f *recordingAI) GenerateQuery(_ context.Context, req *aiv1.GenerateQueryRe
 	return f.fn(req), nil
 }
 
+func (f *recordingAI) DetectInsights(_ context.Context, _ *aiv1.DetectInsightsRequest) (*aiv1.DetectInsightsResponse, error) {
+	return &aiv1.DetectInsightsResponse{}, nil
+}
+
 // aggregateOverFirst builds a grouped aggregate over the first dataset's alias.
 func aggregateOverFirst(r *aiv1.GenerateQueryRequest) *aiv1.GenerateQueryResponse {
 	ref := r.GetDatasets()[0].GetName()

@@ -58,6 +58,25 @@ const (
 	PermDataQuery     Permission = "data.query"
 	PermMetricsRead   Permission = "metrics.read"
 	PermMetricsManage Permission = "metrics.manage"
+
+	// Dashboards (Phase 7): viewing shared boards and building/sharing them.
+	PermDashboardsRead   Permission = "dashboards.read"
+	PermDashboardsManage Permission = "dashboards.manage"
+
+	// Alerts & summaries (Phase 8): the alerts inbox and KPI subscriptions, and
+	// the AI weekly business summary.
+	PermAlertsRead   Permission = "alerts.read"
+	PermAlertsManage Permission = "alerts.manage"
+
+	// Automated insights (Phase 9): viewing detected signals, and triaging them
+	// / managing governed targets and anomaly subscriptions.
+	PermInsightsRead   Permission = "insights.read"
+	PermInsightsManage Permission = "insights.manage"
+
+	// Reports Center (Phase 10): viewing generated reports, and authoring report
+	// definitions / running them.
+	PermReportsRead   Permission = "reports.read"
+	PermReportsManage Permission = "reports.manage"
 )
 
 // grants maps each role to the permissions it holds. Higher roles are not
@@ -65,16 +84,24 @@ const (
 // to audit.
 var grants = map[Role]map[Permission]bool{
 	RoleAdmin: {
-		PermOrgRead:       true,
-		PermOrgManage:     true,
-		PermMembersRead:   true,
-		PermMembersManage: true,
-		PermAuditRead:     true,
-		PermSourcesRead:   true,
-		PermSourcesManage: true,
-		PermDataQuery:     true,
-		PermMetricsRead:   true,
-		PermMetricsManage: true,
+		PermOrgRead:          true,
+		PermOrgManage:        true,
+		PermMembersRead:      true,
+		PermMembersManage:    true,
+		PermAuditRead:        true,
+		PermSourcesRead:      true,
+		PermSourcesManage:    true,
+		PermDataQuery:        true,
+		PermMetricsRead:      true,
+		PermMetricsManage:    true,
+		PermDashboardsRead:   true,
+		PermDashboardsManage: true,
+		PermAlertsRead:       true,
+		PermAlertsManage:     true,
+		PermInsightsRead:     true,
+		PermInsightsManage:   true,
+		PermReportsRead:      true,
+		PermReportsManage:    true,
 	},
 	RoleAnalyst: {
 		PermOrgRead:     true,
@@ -88,12 +115,29 @@ var grants = map[Role]map[Permission]bool{
 		// Analysts propose metric definitions; governance (publishing) is
 		// admin-gated in the semantic layer (Phase 3).
 		PermMetricsManage: true,
+		// Analysts build dashboards and subscribe to KPI alerts for the org.
+		PermDashboardsRead:   true,
+		PermDashboardsManage: true,
+		PermAlertsRead:       true,
+		PermAlertsManage:     true,
+		// Analysts triage insights, set governed targets, and author reports.
+		PermInsightsRead:   true,
+		PermInsightsManage: true,
+		PermReportsRead:    true,
+		PermReportsManage:  true,
 	},
 	RoleViewer: {
 		PermOrgRead:     true,
 		PermSourcesRead: true,
 		PermDataQuery:   true,
 		PermMetricsRead: true,
+		// Viewers consume shared dashboards and the alerts inbox, but do not
+		// build boards or change subscriptions.
+		PermDashboardsRead: true,
+		PermAlertsRead:     true,
+		// Viewers see detected insights and generated reports, read-only.
+		PermInsightsRead: true,
+		PermReportsRead:  true,
 	},
 }
 
@@ -121,6 +165,10 @@ var allPermissions = []Permission{
 	PermAuditRead,
 	PermSourcesRead, PermSourcesManage,
 	PermDataQuery, PermMetricsRead, PermMetricsManage,
+	PermDashboardsRead, PermDashboardsManage,
+	PermAlertsRead, PermAlertsManage,
+	PermInsightsRead, PermInsightsManage,
+	PermReportsRead, PermReportsManage,
 }
 
 // Request is an access-control question: may the subject perform Permission on

@@ -135,3 +135,77 @@ class GenerateQueryResponse(_message.Message):
     provider: str
     prompt_version: str
     def __init__(self, needs_clarification: _Optional[bool] = ..., clarification: _Optional[str] = ..., options: _Optional[_Iterable[_Union[ClarificationOption, _Mapping]]] = ..., sql: _Optional[str] = ..., title: _Optional[str] = ..., explanation: _Optional[str] = ..., assumptions: _Optional[_Iterable[str]] = ..., metrics_used: _Optional[_Iterable[str]] = ..., chart_type: _Optional[str] = ..., provider: _Optional[str] = ..., prompt_version: _Optional[str] = ...) -> None: ...
+
+class SeriesPoint(_message.Message):
+    __slots__ = ("period", "value")
+    PERIOD_FIELD_NUMBER: _ClassVar[int]
+    VALUE_FIELD_NUMBER: _ClassVar[int]
+    period: str
+    value: float
+    def __init__(self, period: _Optional[str] = ..., value: _Optional[float] = ...) -> None: ...
+
+class MetricSeries(_message.Message):
+    __slots__ = ("metric_key", "display_name", "format", "unit", "grain", "points", "has_target", "target", "target_comparison")
+    METRIC_KEY_FIELD_NUMBER: _ClassVar[int]
+    DISPLAY_NAME_FIELD_NUMBER: _ClassVar[int]
+    FORMAT_FIELD_NUMBER: _ClassVar[int]
+    UNIT_FIELD_NUMBER: _ClassVar[int]
+    GRAIN_FIELD_NUMBER: _ClassVar[int]
+    POINTS_FIELD_NUMBER: _ClassVar[int]
+    HAS_TARGET_FIELD_NUMBER: _ClassVar[int]
+    TARGET_FIELD_NUMBER: _ClassVar[int]
+    TARGET_COMPARISON_FIELD_NUMBER: _ClassVar[int]
+    metric_key: str
+    display_name: str
+    format: str
+    unit: str
+    grain: str
+    points: _containers.RepeatedCompositeFieldContainer[SeriesPoint]
+    has_target: bool
+    target: float
+    target_comparison: str
+    def __init__(self, metric_key: _Optional[str] = ..., display_name: _Optional[str] = ..., format: _Optional[str] = ..., unit: _Optional[str] = ..., grain: _Optional[str] = ..., points: _Optional[_Iterable[_Union[SeriesPoint, _Mapping]]] = ..., has_target: _Optional[bool] = ..., target: _Optional[float] = ..., target_comparison: _Optional[str] = ...) -> None: ...
+
+class DetectInsightsRequest(_message.Message):
+    __slots__ = ("series", "sensitivity")
+    SERIES_FIELD_NUMBER: _ClassVar[int]
+    SENSITIVITY_FIELD_NUMBER: _ClassVar[int]
+    series: _containers.RepeatedCompositeFieldContainer[MetricSeries]
+    sensitivity: float
+    def __init__(self, series: _Optional[_Iterable[_Union[MetricSeries, _Mapping]]] = ..., sensitivity: _Optional[float] = ...) -> None: ...
+
+class DetectedInsight(_message.Message):
+    __slots__ = ("metric_key", "kind", "severity", "headline", "detail", "is_hypothesis", "value", "baseline", "delta_pct", "score", "period", "related_metric_key")
+    METRIC_KEY_FIELD_NUMBER: _ClassVar[int]
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    SEVERITY_FIELD_NUMBER: _ClassVar[int]
+    HEADLINE_FIELD_NUMBER: _ClassVar[int]
+    DETAIL_FIELD_NUMBER: _ClassVar[int]
+    IS_HYPOTHESIS_FIELD_NUMBER: _ClassVar[int]
+    VALUE_FIELD_NUMBER: _ClassVar[int]
+    BASELINE_FIELD_NUMBER: _ClassVar[int]
+    DELTA_PCT_FIELD_NUMBER: _ClassVar[int]
+    SCORE_FIELD_NUMBER: _ClassVar[int]
+    PERIOD_FIELD_NUMBER: _ClassVar[int]
+    RELATED_METRIC_KEY_FIELD_NUMBER: _ClassVar[int]
+    metric_key: str
+    kind: str
+    severity: str
+    headline: str
+    detail: str
+    is_hypothesis: bool
+    value: float
+    baseline: float
+    delta_pct: float
+    score: float
+    period: str
+    related_metric_key: str
+    def __init__(self, metric_key: _Optional[str] = ..., kind: _Optional[str] = ..., severity: _Optional[str] = ..., headline: _Optional[str] = ..., detail: _Optional[str] = ..., is_hypothesis: _Optional[bool] = ..., value: _Optional[float] = ..., baseline: _Optional[float] = ..., delta_pct: _Optional[float] = ..., score: _Optional[float] = ..., period: _Optional[str] = ..., related_metric_key: _Optional[str] = ...) -> None: ...
+
+class DetectInsightsResponse(_message.Message):
+    __slots__ = ("insights", "method_version")
+    INSIGHTS_FIELD_NUMBER: _ClassVar[int]
+    METHOD_VERSION_FIELD_NUMBER: _ClassVar[int]
+    insights: _containers.RepeatedCompositeFieldContainer[DetectedInsight]
+    method_version: str
+    def __init__(self, insights: _Optional[_Iterable[_Union[DetectedInsight, _Mapping]]] = ..., method_version: _Optional[str] = ...) -> None: ...
