@@ -15,7 +15,8 @@ import (
 // fakeAI is an injectable AI generator for analyst tests: it returns whatever
 // its function produces for the request, so a test controls the "LLM" output.
 type fakeAI struct {
-	fn func(*aiv1.GenerateQueryRequest) *aiv1.GenerateQueryResponse
+	fn   func(*aiv1.GenerateQueryRequest) *aiv1.GenerateQueryResponse
+	fcFn func(*aiv1.ForecastRequest) *aiv1.ForecastResponse
 }
 
 func (f fakeAI) GenerateQuery(_ context.Context, req *aiv1.GenerateQueryRequest) (*aiv1.GenerateQueryResponse, error) {
@@ -26,6 +27,15 @@ func (f fakeAI) GenerateQuery(_ context.Context, req *aiv1.GenerateQueryRequest)
 // separately); it satisfies the aiclient.Generator interface.
 func (f fakeAI) DetectInsights(_ context.Context, _ *aiv1.DetectInsightsRequest) (*aiv1.DetectInsightsResponse, error) {
 	return &aiv1.DetectInsightsResponse{}, nil
+}
+
+// Forecast returns a controllable forecast for Phase 11 tests, or an empty
+// (ok=false) response when no function is set; it satisfies aiclient.Generator.
+func (f fakeAI) Forecast(_ context.Context, req *aiv1.ForecastRequest) (*aiv1.ForecastResponse, error) {
+	if f.fcFn != nil {
+		return f.fcFn(req), nil
+	}
+	return &aiv1.ForecastResponse{}, nil
 }
 
 // signupAdmin creates an org+admin over HTTP and returns the authed client.

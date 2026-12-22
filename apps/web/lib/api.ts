@@ -501,6 +501,195 @@ export interface DashboardTemplate {
   keywords: string[];
 }
 
+// --- Forecasting & what-if (Phase 11) -----------------------------------
+
+export type ForecastGrain = "day" | "week" | "month" | "quarter" | "year";
+export type ForecastCadence = "manual" | "daily" | "weekly" | "monthly";
+
+export interface ForecastPoint {
+  period: string;
+  expected: number;
+  lower: number;
+  upper: number;
+  best: number;
+  worst: number;
+}
+
+export interface ForecastScenario {
+  name: "best" | "expected" | "worst";
+  total: number;
+  final: number;
+  note: string;
+}
+
+// The resolved projection body: recent history, predicted points with their
+// confidence band and scenarios, and the assumptions. A projection is always an
+// estimate — never a fact (spec §10).
+export interface ForecastContent {
+  metric_id: string;
+  metric_key: string;
+  metric_name: string;
+  format?: string;
+  unit?: string;
+  grain: ForecastGrain;
+  horizon: number;
+  confidence: number;
+  adjustment_pct: number;
+  ok: boolean;
+  reason?: string;
+  method: string;
+  method_version?: string;
+  backtest_mape: number;
+  backtest_points: number;
+  assumptions: string[];
+  history: { period: string; value: number }[];
+  points: ForecastPoint[];
+  scenarios: ForecastScenario[];
+  generated_at?: string;
+}
+
+export interface Forecast {
+  id: string;
+  metric_id: string;
+  metric_key?: string;
+  metric_name?: string;
+  name: string;
+  description: string;
+  grain: ForecastGrain;
+  horizon: number;
+  confidence: number;
+  adjustment_pct: number;
+  cadence: ForecastCadence;
+  enabled: boolean;
+  last_run_at?: string;
+  next_run_at?: string;
+  created_by_name?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ForecastRunSummary {
+  id: string;
+  forecast_id: string;
+  forecast_name?: string;
+  grain: ForecastGrain;
+  horizon: number;
+  method: string;
+  backtest_mape: number;
+  period_key: string;
+  created_at: string;
+}
+
+export interface ForecastAccuracy {
+  available: boolean;
+  reason?: string;
+  matched?: number;
+  mape?: number;
+  comparisons?: {
+    period: string;
+    predicted: number;
+    actual: number;
+    error_pct: number;
+  }[];
+}
+
+export interface ForecastDetail {
+  forecast: Forecast;
+  latest_run?: ForecastRunSummary & { content?: ForecastContent };
+  accuracy?: ForecastAccuracy;
+  runs?: ForecastRunSummary[];
+}
+
+// --- Proactive AI agents (Phase 12) -------------------------------------
+
+export type AgentType = "monitoring" | "briefing" | "investigation";
+export type AgentCadence = "manual" | "hourly" | "daily" | "weekly";
+export type AgentRunStatus = "running" | "completed" | "failed";
+export type AgentStepType =
+  | "plan"
+  | "query"
+  | "metric"
+  | "insight"
+  | "finding"
+  | "proposal"
+  | "note"
+  | "error";
+export type ApprovalStatus = "pending" | "approved" | "rejected" | "executed";
+
+export interface AgentConfig {
+  metric_ids?: string[];
+  focus_metric_id?: string;
+  recipients?: string[];
+}
+
+export interface Agent {
+  id: string;
+  name: string;
+  description: string;
+  agent_type: AgentType;
+  goal: string;
+  config: AgentConfig;
+  cadence: AgentCadence;
+  max_steps: number;
+  can_propose_actions: boolean;
+  enabled: boolean;
+  last_run_at?: string;
+  next_run_at?: string;
+  created_by_name?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AgentRun {
+  id: string;
+  agent_id: string;
+  agent_name?: string;
+  agent_type?: AgentType;
+  trigger: "manual" | "scheduled";
+  status: AgentRunStatus;
+  summary: string;
+  steps_count: number;
+  proposals_count: number;
+  started_at: string;
+  finished_at?: string;
+}
+
+export interface AgentStep {
+  id: string;
+  seq: number;
+  step_type: AgentStepType;
+  title: string;
+  detail: string;
+  data?: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface AgentApproval {
+  id: string;
+  agent_id: string;
+  agent_name?: string;
+  run_id?: string;
+  action_type: string;
+  title: string;
+  detail: string;
+  payload?: Record<string, unknown>;
+  status: ApprovalStatus;
+  decided_by_name?: string;
+  decided_at?: string;
+  note?: string;
+  created_at: string;
+}
+
+export interface AgentTemplate {
+  id: string;
+  name: string;
+  description: string;
+  agent_type: AgentType;
+  goal: string;
+  cadence: AgentCadence;
+  can_propose_actions: boolean;
+}
+
 /** serverFetch calls the API from a server component, forwarding the session. */
 export async function serverFetch(
   path: string,

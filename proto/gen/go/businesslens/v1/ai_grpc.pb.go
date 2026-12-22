@@ -28,6 +28,7 @@ const (
 	AIService_Ping_FullMethodName           = "/businesslens.v1.AIService/Ping"
 	AIService_GenerateQuery_FullMethodName  = "/businesslens.v1.AIService/GenerateQuery"
 	AIService_DetectInsights_FullMethodName = "/businesslens.v1.AIService/DetectInsights"
+	AIService_Forecast_FullMethodName       = "/businesslens.v1.AIService/Forecast"
 )
 
 // AIServiceClient is the client API for AIService service.
@@ -55,6 +56,12 @@ type AIServiceClient interface {
 	// the semantic layer and sends only the aggregated points. Every signal is a
 	// statistical hypothesis, never a confirmed cause (spec §10).
 	DetectInsights(ctx context.Context, in *DetectInsightsRequest, opts ...grpc.CallOption) (*DetectInsightsResponse, error)
+	// Forecast projects a governed metric's aggregated time series forward (Phase
+	// 11). Like DetectInsights it receives only the computed series, never business
+	// rows. Every projection carries a confidence range and explicit assumptions and
+	// is labelled an estimate — never presented as a fact (spec §3.F, §10). It is
+	// deterministic and offline: no LLM call, standard-library math only.
+	Forecast(ctx context.Context, in *ForecastRequest, opts ...grpc.CallOption) (*ForecastResponse, error)
 }
 
 type aIServiceClient struct {
@@ -95,6 +102,16 @@ func (c *aIServiceClient) DetectInsights(ctx context.Context, in *DetectInsights
 	return out, nil
 }
 
+func (c *aIServiceClient) Forecast(ctx context.Context, in *ForecastRequest, opts ...grpc.CallOption) (*ForecastResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ForecastResponse)
+	err := c.cc.Invoke(ctx, AIService_Forecast_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AIServiceServer is the server API for AIService service.
 // All implementations must embed UnimplementedAIServiceServer
 // for forward compatibility.
@@ -120,6 +137,12 @@ type AIServiceServer interface {
 	// the semantic layer and sends only the aggregated points. Every signal is a
 	// statistical hypothesis, never a confirmed cause (spec §10).
 	DetectInsights(context.Context, *DetectInsightsRequest) (*DetectInsightsResponse, error)
+	// Forecast projects a governed metric's aggregated time series forward (Phase
+	// 11). Like DetectInsights it receives only the computed series, never business
+	// rows. Every projection carries a confidence range and explicit assumptions and
+	// is labelled an estimate — never presented as a fact (spec §3.F, §10). It is
+	// deterministic and offline: no LLM call, standard-library math only.
+	Forecast(context.Context, *ForecastRequest) (*ForecastResponse, error)
 	mustEmbedUnimplementedAIServiceServer()
 }
 
@@ -138,6 +161,9 @@ func (UnimplementedAIServiceServer) GenerateQuery(context.Context, *GenerateQuer
 }
 func (UnimplementedAIServiceServer) DetectInsights(context.Context, *DetectInsightsRequest) (*DetectInsightsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method DetectInsights not implemented")
+}
+func (UnimplementedAIServiceServer) Forecast(context.Context, *ForecastRequest) (*ForecastResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method Forecast not implemented")
 }
 func (UnimplementedAIServiceServer) mustEmbedUnimplementedAIServiceServer() {}
 func (UnimplementedAIServiceServer) testEmbeddedByValue()                   {}
@@ -214,6 +240,24 @@ func _AIService_DetectInsights_Handler(srv interface{}, ctx context.Context, dec
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AIService_Forecast_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ForecastRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AIServiceServer).Forecast(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AIService_Forecast_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AIServiceServer).Forecast(ctx, req.(*ForecastRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AIService_ServiceDesc is the grpc.ServiceDesc for AIService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -232,6 +276,10 @@ var AIService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DetectInsights",
 			Handler:    _AIService_DetectInsights_Handler,
+		},
+		{
+			MethodName: "Forecast",
+			Handler:    _AIService_Forecast_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

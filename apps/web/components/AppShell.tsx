@@ -20,10 +20,12 @@ export default async function AppShell({
   // an unreachable API simply shows no badge.
   let alertCount = 0;
   let insightCount = 0;
+  let agentCount = 0;
   try {
-    const [ares, ires] = await Promise.all([
+    const [ares, ires, apres] = await Promise.all([
       serverFetch("/v1/alerts/events?limit=1"),
       serverFetch("/v1/insights?status=open&limit=1"),
+      serverFetch("/v1/agents/approvals?status=pending&limit=1"),
     ]);
     if (ares.status === 200) {
       const data = (await ares.json()) as { unacknowledged?: number };
@@ -33,13 +35,17 @@ export default async function AppShell({
       const data = (await ires.json()) as { open?: number };
       insightCount = data.open ?? 0;
     }
+    if (apres.status === 200) {
+      const data = (await apres.json()) as { pending?: number };
+      agentCount = data.pending ?? 0;
+    }
   } catch {
     // ignore
   }
 
   return (
     <div className="shell">
-      <Sidebar me={me} alertCount={alertCount} insightCount={insightCount} />
+      <Sidebar me={me} alertCount={alertCount} insightCount={insightCount} agentCount={agentCount} />
       <div className="content">
         <div className="topbar">
           {/* Governed data posture — echoes the read-only source pill in the

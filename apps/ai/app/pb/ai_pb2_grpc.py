@@ -56,6 +56,11 @@ class AIServiceStub:
                 request_serializer=ai__pb2.DetectInsightsRequest.SerializeToString,
                 response_deserializer=ai__pb2.DetectInsightsResponse.FromString,
                 _registered_method=True)
+        self.Forecast = channel.unary_unary(
+                '/businesslens.v1.AIService/Forecast',
+                request_serializer=ai__pb2.ForecastRequest.SerializeToString,
+                response_deserializer=ai__pb2.ForecastResponse.FromString,
+                _registered_method=True)
 
 
 class AIServiceServicer:
@@ -96,6 +101,17 @@ class AIServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def Forecast(self, request, context):
+        """Forecast projects a governed metric's aggregated time series forward (Phase
+        11). Like DetectInsights it receives only the computed series, never business
+        rows. Every projection carries a confidence range and explicit assumptions and
+        is labelled an estimate — never presented as a fact (spec §3.F, §10). It is
+        deterministic and offline: no LLM call, standard-library math only.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_AIServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -113,6 +129,11 @@ def add_AIServiceServicer_to_server(servicer, server):
                     servicer.DetectInsights,
                     request_deserializer=ai__pb2.DetectInsightsRequest.FromString,
                     response_serializer=ai__pb2.DetectInsightsResponse.SerializeToString,
+            ),
+            'Forecast': grpc.unary_unary_rpc_method_handler(
+                    servicer.Forecast,
+                    request_deserializer=ai__pb2.ForecastRequest.FromString,
+                    response_serializer=ai__pb2.ForecastResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -203,6 +224,33 @@ class AIService:
             '/businesslens.v1.AIService/DetectInsights',
             ai__pb2.DetectInsightsRequest.SerializeToString,
             ai__pb2.DetectInsightsResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def Forecast(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/businesslens.v1.AIService/Forecast',
+            ai__pb2.ForecastRequest.SerializeToString,
+            ai__pb2.ForecastResponse.FromString,
             options,
             channel_credentials,
             insecure,

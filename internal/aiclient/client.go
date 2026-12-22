@@ -30,6 +30,9 @@ type Generator interface {
 	// DetectInsights runs automated insight / anomaly detection (Phase 9) over
 	// aggregated governed-metric series; it never receives business rows.
 	DetectInsights(ctx context.Context, req *aiv1.DetectInsightsRequest) (*aiv1.DetectInsightsResponse, error)
+	// Forecast projects a governed metric's aggregated series forward (Phase 11)
+	// with a confidence range and scenarios; it never receives business rows.
+	Forecast(ctx context.Context, req *aiv1.ForecastRequest) (*aiv1.ForecastResponse, error)
 }
 
 // Client talks to the Python AI service over gRPC.
@@ -116,6 +119,24 @@ func (c *Client) DetectInsights(ctx context.Context, req *aiv1.DetectInsightsReq
 	resp, err := c.svc.DetectInsights(ctx, req)
 	if err != nil {
 		return nil, fmt.Errorf("aiclient: detect insights: %w", err)
+	}
+	return resp, nil
+}
+
+// Forecast projects a governed metric forward (Phase 11). Like DetectInsights the
+// Go backend resolves the metric to a bounded, aggregated time series and sends
+// only those figures — never business rows. Forecasting is deterministic and fast,
+// so a 30s timeout is ample.
+func (c *Client) Forecast(ctx context.Context, req *aiv1.ForecastRequest) (*aiv1.ForecastResponse, error) {
+	if cid := logging.CorrelationID(ctx); cid != "" {
+		ctx = metadata.AppendToOutgoingContext(ctx, correlationMetadataKey, cid)
+	}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+
+	resp, err := c.svc.Forecast(ctx, req)
+	if err != nil {
+		return nil, fmt.Errorf("aiclient: forecast: %w", err)
 	}
 	return resp, nil
 }

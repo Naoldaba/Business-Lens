@@ -21,6 +21,8 @@ interface NavItem {
 const workspace: NavItem[] = [
   { label: "AI Data Analyst", href: "/analyst", icon: "analyst" },
   { label: "Insights", href: "/insights", icon: "insight" },
+  { label: "Forecasts", href: "/forecasts", icon: "forecast" },
+  { label: "AI Agents", href: "/agents", icon: "agent" },
   { label: "Dashboards", href: "/dashboards", icon: "dashboard" },
   { label: "Reports", href: "/reports", icon: "report" },
   { label: "Saved Analyses", href: "/analyses", icon: "saved" },
@@ -70,15 +72,19 @@ export default function Sidebar({
   me,
   alertCount = 0,
   insightCount = 0,
+  agentCount = 0,
 }: {
   me: Me;
   alertCount?: number;
   insightCount?: number;
+  agentCount?: number;
 }) {
   const pathname = usePathname();
-  const workspaceNav = workspace.map((item) =>
-    item.label === "Insights" && insightCount > 0 ? { ...item, count: insightCount } : item,
-  );
+  const workspaceNav = workspace.map((item) => {
+    if (item.label === "Insights" && insightCount > 0) return { ...item, count: insightCount };
+    if (item.label === "AI Agents" && agentCount > 0) return { ...item, count: agentCount };
+    return item;
+  });
   const governanceNav = governance.map((item) =>
     item.label === "Alerts" && alertCount > 0 ? { ...item, count: alertCount } : item,
   );

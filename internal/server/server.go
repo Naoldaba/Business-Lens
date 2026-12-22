@@ -154,6 +154,28 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("DELETE /v1/reports/{id}", s.requirePermission(rbac.PermReportsManage, s.handleDeleteReport))
 	mux.HandleFunc("POST /v1/reports/{id}/run", s.requirePermission(rbac.PermReportsManage, s.handleRunReport))
 
+	// --- Forecasting & what-if (Phase 11) ---
+	mux.HandleFunc("GET /v1/forecasts", s.requirePermission(rbac.PermForecastsRead, s.handleListForecasts))
+	mux.HandleFunc("POST /v1/forecasts/preview", s.requirePermission(rbac.PermForecastsRead, s.handlePreviewForecast))
+	mux.HandleFunc("GET /v1/forecasts/{id}", s.requirePermission(rbac.PermForecastsRead, s.handleGetForecast))
+	mux.HandleFunc("POST /v1/forecasts", s.requirePermission(rbac.PermForecastsManage, s.handleCreateForecast))
+	mux.HandleFunc("PATCH /v1/forecasts/{id}", s.requirePermission(rbac.PermForecastsManage, s.handleUpdateForecast))
+	mux.HandleFunc("DELETE /v1/forecasts/{id}", s.requirePermission(rbac.PermForecastsManage, s.handleDeleteForecast))
+	mux.HandleFunc("POST /v1/forecasts/{id}/run", s.requirePermission(rbac.PermForecastsManage, s.handleRunForecast))
+
+	// --- Proactive AI agents (Phase 12) ---
+	mux.HandleFunc("GET /v1/agents", s.requirePermission(rbac.PermAgentsRead, s.handleListAgents))
+	mux.HandleFunc("GET /v1/agents/templates", s.requirePermission(rbac.PermAgentsRead, s.handleAgentTemplates))
+	mux.HandleFunc("GET /v1/agents/runs", s.requirePermission(rbac.PermAgentsRead, s.handleListAgentRuns))
+	mux.HandleFunc("GET /v1/agents/runs/{id}", s.requirePermission(rbac.PermAgentsRead, s.handleGetAgentRun))
+	mux.HandleFunc("GET /v1/agents/approvals", s.requirePermission(rbac.PermAgentsRead, s.handleListApprovals))
+	mux.HandleFunc("POST /v1/agents/approvals/{id}/decision", s.requirePermission(rbac.PermAgentsApprove, s.handleDecideApproval))
+	mux.HandleFunc("GET /v1/agents/{id}", s.requirePermission(rbac.PermAgentsRead, s.handleGetAgent))
+	mux.HandleFunc("POST /v1/agents", s.requirePermission(rbac.PermAgentsManage, s.handleCreateAgent))
+	mux.HandleFunc("PATCH /v1/agents/{id}", s.requirePermission(rbac.PermAgentsManage, s.handleUpdateAgent))
+	mux.HandleFunc("DELETE /v1/agents/{id}", s.requirePermission(rbac.PermAgentsManage, s.handleDeleteAgent))
+	mux.HandleFunc("POST /v1/agents/{id}/run", s.requirePermission(rbac.PermAgentsManage, s.handleRunAgent))
+
 	// authenticate runs on every request to populate the caller context; it
 	// never blocks (requireAuth / requirePermission do the gating).
 	return s.authenticate(mux)

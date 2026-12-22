@@ -209,3 +209,67 @@ class DetectInsightsResponse(_message.Message):
     insights: _containers.RepeatedCompositeFieldContainer[DetectedInsight]
     method_version: str
     def __init__(self, insights: _Optional[_Iterable[_Union[DetectedInsight, _Mapping]]] = ..., method_version: _Optional[str] = ...) -> None: ...
+
+class ForecastRequest(_message.Message):
+    __slots__ = ("series", "horizon", "confidence", "adjustment_pct")
+    SERIES_FIELD_NUMBER: _ClassVar[int]
+    HORIZON_FIELD_NUMBER: _ClassVar[int]
+    CONFIDENCE_FIELD_NUMBER: _ClassVar[int]
+    ADJUSTMENT_PCT_FIELD_NUMBER: _ClassVar[int]
+    series: MetricSeries
+    horizon: int
+    confidence: float
+    adjustment_pct: float
+    def __init__(self, series: _Optional[_Union[MetricSeries, _Mapping]] = ..., horizon: _Optional[int] = ..., confidence: _Optional[float] = ..., adjustment_pct: _Optional[float] = ...) -> None: ...
+
+class ForecastPoint(_message.Message):
+    __slots__ = ("period", "expected", "lower", "upper", "best", "worst")
+    PERIOD_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_FIELD_NUMBER: _ClassVar[int]
+    LOWER_FIELD_NUMBER: _ClassVar[int]
+    UPPER_FIELD_NUMBER: _ClassVar[int]
+    BEST_FIELD_NUMBER: _ClassVar[int]
+    WORST_FIELD_NUMBER: _ClassVar[int]
+    period: str
+    expected: float
+    lower: float
+    upper: float
+    best: float
+    worst: float
+    def __init__(self, period: _Optional[str] = ..., expected: _Optional[float] = ..., lower: _Optional[float] = ..., upper: _Optional[float] = ..., best: _Optional[float] = ..., worst: _Optional[float] = ...) -> None: ...
+
+class ForecastScenario(_message.Message):
+    __slots__ = ("name", "total", "final", "note")
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    TOTAL_FIELD_NUMBER: _ClassVar[int]
+    FINAL_FIELD_NUMBER: _ClassVar[int]
+    NOTE_FIELD_NUMBER: _ClassVar[int]
+    name: str
+    total: float
+    final: float
+    note: str
+    def __init__(self, name: _Optional[str] = ..., total: _Optional[float] = ..., final: _Optional[float] = ..., note: _Optional[str] = ...) -> None: ...
+
+class ForecastResponse(_message.Message):
+    __slots__ = ("metric_key", "ok", "reason", "points", "scenarios", "assumptions", "method", "backtest_mape", "backtest_points", "method_version")
+    METRIC_KEY_FIELD_NUMBER: _ClassVar[int]
+    OK_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    POINTS_FIELD_NUMBER: _ClassVar[int]
+    SCENARIOS_FIELD_NUMBER: _ClassVar[int]
+    ASSUMPTIONS_FIELD_NUMBER: _ClassVar[int]
+    METHOD_FIELD_NUMBER: _ClassVar[int]
+    BACKTEST_MAPE_FIELD_NUMBER: _ClassVar[int]
+    BACKTEST_POINTS_FIELD_NUMBER: _ClassVar[int]
+    METHOD_VERSION_FIELD_NUMBER: _ClassVar[int]
+    metric_key: str
+    ok: bool
+    reason: str
+    points: _containers.RepeatedCompositeFieldContainer[ForecastPoint]
+    scenarios: _containers.RepeatedCompositeFieldContainer[ForecastScenario]
+    assumptions: _containers.RepeatedScalarFieldContainer[str]
+    method: str
+    backtest_mape: float
+    backtest_points: int
+    method_version: str
+    def __init__(self, metric_key: _Optional[str] = ..., ok: _Optional[bool] = ..., reason: _Optional[str] = ..., points: _Optional[_Iterable[_Union[ForecastPoint, _Mapping]]] = ..., scenarios: _Optional[_Iterable[_Union[ForecastScenario, _Mapping]]] = ..., assumptions: _Optional[_Iterable[str]] = ..., method: _Optional[str] = ..., backtest_mape: _Optional[float] = ..., backtest_points: _Optional[int] = ..., method_version: _Optional[str] = ...) -> None: ...

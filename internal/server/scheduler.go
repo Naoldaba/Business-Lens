@@ -51,6 +51,8 @@ func (s *Server) StartScheduler(ctx context.Context) {
 				if time.Since(lastInsightSweep) >= time.Hour {
 					s.runInsightSweep(ctx)
 					s.runReportSweep(ctx)
+					s.runForecastSweep(ctx)
+					s.runAgentSweep(ctx)
 					lastInsightSweep = time.Now()
 				}
 			}
@@ -148,6 +150,48 @@ func (s *Server) runReportSweep(ctx context.Context) {
 		}
 		if _, _, err := s.generateReport(ctx, d.OrgID, d.ActorUserID, d.ID, false, ""); err != nil {
 			s.logger.WarnContext(ctx, "scheduler: report generation failed", "report", d.ID, "error", err)
+		}
+	}
+}
+
+// runForecastSweep refreshes every scheduled forecast that is due, across tenants,
+// each inside its own organization's scope (Phase 11). Snapshots are idempotent per
+// period, so a retried tick never produces a duplicate run, and a missing AI service
+// simply skips the sweep.
+func (s *Server) runForecastSweep(ctx context.Context) {
+	if s.ai == nil {
+		return
+	}
+	due, err := s.store.DueForecasts(ctx, 200)
+	if err != nil {
+		s.logger.ErrorContext(ctx, "scheduler: list due forecasts failed", "error", err)
+		return
+	}
+	for _, d := range due {
+		if ctx.Err() != nil {
+			return
+		}
+		if _, _, err := s.generateForecastRun(ctx, d.OrgID, d.ActorUserID, d.ID, false, ""); err != nil {
+			s.logger.WarnContext(ctx, "scheduler: forecast generation failed", "forecast", d.ID, "error", err)
+		}
+	}
+}
+
+// runAgentSweep runs every scheduled agent that is due, across tenants, each inside
+// its own organization's scope (Phase 12). Each run is bounded and read-only, and any
+// consequential action it proposes is queued as a pending approval — never executed.
+func (s *Server) runAgentSweep(ctx context.Context) {
+	due, err := s.store.DueAgents(ctx, 200)
+	if err != nil {
+		s.logger.ErrorContext(ctx, "scheduler: list due agents failed", "error", err)
+		return
+	}
+	for _, d := range due {
+		if ctx.Err() != nil {
+			return
+		}
+		if _, err := s.runAgent(ctx, d.OrgID, d.ActorUserID, d.ID, "scheduled", ""); err != nil {
+			s.logger.WarnContext(ctx, "scheduler: agent run failed", "agent", d.ID, "error", err)
 		}
 	}
 }

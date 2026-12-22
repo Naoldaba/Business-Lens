@@ -32,6 +32,13 @@ service AIService {
   // the semantic layer and sends only the aggregated points. Every signal is a
   // statistical hypothesis, never a confirmed cause (spec §10).
   rpc DetectInsights(DetectInsightsRequest) returns (DetectInsightsResponse);
+
+  // Forecast projects a governed metric's aggregated time series forward (Phase
+  // 11). Like DetectInsights it receives only the computed series, never business
+  // rows. Every projection carries a confidence range and explicit assumptions and
+  // is labelled an estimate — never presented as a fact (spec §3.F, §10). It is
+  // deterministic and offline: no LLM call, standard-library math only.
+  rpc Forecast(ForecastRequest) returns (ForecastResponse);
 }
 
 message PingRequest {}
@@ -177,4 +184,61 @@ message DetectedInsight {
 message DetectInsightsResponse {
   repeated DetectedInsight insights = 1;
   string method_version = 2; // versioned detection method id (spec §9)
+}
+
+// ---------------------------------------------------------------- Phase 11
+
+// ForecastRequest asks the AI service to project one governed metric's aggregated
+// series forward. The series carries the metric's grain and presentation hints; the
+// response is point forecasts with a confidence band and best/expected/worst
+// scenarios. These are computed figures, not business rows.
+message ForecastRequest {
+  MetricSeries series = 1;
+  // Number of future periods to project. The service clamps it to a sane range and
+  // defaults it from the grain when <= 0.
+  int32 horizon = 2;
+  // Two-sided confidence level for the band, 0<c<1 (default 0.80 when <= 0).
+  double confidence = 3;
+  // What-if assumption: a percentage adjustment applied to the expected path so a
+  // user can simulate an optimistic/pessimistic outcome (e.g. +5 => +5%). 0 = none.
+  double adjustment_pct = 4;
+}
+
+// ForecastPoint is one projected future period: the expected value, the confidence
+// band, and the best/worst scenario values. Nothing here is a fact — the band and
+// scenarios make the uncertainty explicit (spec §10).
+message ForecastPoint {
+  string period = 1;   // the future period label (ISO date for the bucket start)
+  double expected = 2; // central (expected-case) projection
+  double lower = 3;    // confidence-band lower bound
+  double upper = 4;    // confidence-band upper bound
+  double best = 5;     // optimistic-scenario value
+  double worst = 6;    // pessimistic-scenario value
+}
+
+// ForecastScenario summarizes one of the best/expected/worst paths over the horizon.
+message ForecastScenario {
+  string name = 1;  // best | expected | worst
+  double total = 2; // sum of the path over the horizon
+  double final = 3; // the path's value at the end of the horizon
+  string note = 4;  // plain-language framing
+}
+
+message ForecastResponse {
+  string metric_key = 1;
+  // False when the series is too short / flat to forecast; reason explains why and
+  // points is empty (the Go plane surfaces it honestly, never inventing a number).
+  bool ok = 2;
+  string reason = 3;
+  repeated ForecastPoint points = 4;
+  repeated ForecastScenario scenarios = 5;
+  // The assumptions and limitations behind the projection, in plain language. The
+  // caller shows these next to the chart so a forecast is never read as a fact.
+  repeated string assumptions = 6;
+  // Model identity and in-sample back-test accuracy (mean absolute percentage error
+  // over a held-out tail), so the projection's track record is visible (spec §3.F).
+  string method = 7;          // holt_damped | seasonal | drift | mean
+  double backtest_mape = 8;   // < 0 when there were too few points to back-test
+  int32 backtest_points = 9;
+  string method_version = 10; // versioned forecasting method id (spec §9)
 }

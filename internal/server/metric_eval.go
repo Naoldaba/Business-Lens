@@ -94,7 +94,12 @@ func (s *Server) resolveMetric(ctx context.Context, orgID, actorUserID, metricID
 
 	reading.Columns = cols
 	reading.Rows = sanitizeRows(cols, rows)
-	reading.Scalar = scalarValue(cols, rows)
+	// Derive the scalar from the sanitized rows, not the raw driver values: a
+	// numeric column comes back from pgx as pgtype.Numeric, which toFloat cannot
+	// parse directly, whereas sanitizeRows has already normalized it to a JSON
+	// number. Computing the scalar here keeps KPI tiles, alert thresholds, and
+	// weekly-summary figures resolving to a real value rather than nil.
+	reading.Scalar = scalarValue(cols, reading.Rows)
 	return reading, nil
 }
 
@@ -149,22 +154,24 @@ func (s *Server) runPostgresMetric(ctx context.Context, orgID, actorUserID, sour
 	return out.Columns, out.Rows, nil
 }
 
-// scalarValue extracts a single numeric value from a one-row result that has a
-// "value" column (the shape semantic.Compile produces for an ungrouped metric).
-func scalarValue(cols []string, rows [][]any) *float64 {
+// scalarValue extracts a single numeric value from a one-row, sanitized result that
+// has a "value" column (the shape semantic.Compile produces for an ungrouped
+// metric). It reads the sanitized rows (JSON-normalized numbers), so a driver
+// numeric type never defeats the parse.
+func scalarValue(cols []string, rows []map[string]any) *float64 {
 	if len(rows) != 1 {
 		return nil
 	}
-	idx := -1
-	for i, c := range cols {
+	col := ""
+	for _, c := range cols {
 		if c == "value" {
-			idx = i
+			col = c
 		}
 	}
-	if idx < 0 || idx >= len(rows[0]) {
+	if col == "" {
 		return nil
 	}
-	if v, ok := toFloat(rows[0][idx]); ok {
+	if v, ok := toFloat(rows[0][col]); ok {
 		return &v
 	}
 	return nil

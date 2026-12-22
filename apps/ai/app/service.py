@@ -10,6 +10,7 @@ from typing import Any
 
 from app.analyst import generate_query
 from app.config import Settings
+from app.forecasting import METHOD_VERSION, forecast_series
 from app.insights import detect_insights
 from app.pb import ai_pb2, ai_pb2_grpc
 from app.providers import LLMProvider
@@ -86,5 +87,37 @@ class AIServicer(ai_pb2_grpc.AIServiceServicer):
                     related_metric_key=i.related_metric_key,
                 )
                 for i in insights
+            ],
+        )
+
+    def Forecast(self, request: Any, context: Any) -> Any:  # noqa: N802 (gRPC name)
+        """Project a governed metric forward with a confidence range and scenarios.
+
+        Deterministic and offline, like DetectInsights: it receives only the
+        computed series, never business rows, and every projection is labelled an
+        estimate with explicit assumptions — never a fact (spec §3.F, §10).
+        """
+        fc = forecast_series(request)
+        return ai_pb2.ForecastResponse(
+            metric_key=fc.metric_key,
+            ok=fc.ok,
+            reason=fc.reason,
+            method=fc.method,
+            backtest_mape=fc.backtest_mape,
+            backtest_points=fc.backtest_points,
+            method_version=METHOD_VERSION,
+            assumptions=list(fc.assumptions),
+            points=[
+                ai_pb2.ForecastPoint(
+                    period=p.period, expected=p.expected, lower=p.lower,
+                    upper=p.upper, best=p.best, worst=p.worst,
+                )
+                for p in fc.points
+            ],
+            scenarios=[
+                ai_pb2.ForecastScenario(
+                    name=sc.name, total=sc.total, final=sc.final, note=sc.note,
+                )
+                for sc in fc.scenarios
             ],
         )

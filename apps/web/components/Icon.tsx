@@ -7,6 +7,8 @@ export type IconName =
   | "metric"
   | "saved"
   | "insight"
+  | "forecast"
+  | "agent"
   | "report"
   | "members"
   | "roles"
@@ -42,6 +44,23 @@ const paths: Record<IconName, JSX.Element> = {
     <>
       <path d="M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8v.3h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z" />
       <path d="M9.5 20h5M10 22h4" />
+    </>
+  ),
+  forecast: (
+    <>
+      <path d="M3 17l5-5 3 3 4-6" />
+      <path d="M15 9h3v3" />
+      <path d="M3 21h18" />
+      <path d="M18 17l2 2M20 17l-2 2" />
+    </>
+  ),
+  agent: (
+    <>
+      <rect x="5" y="8" width="14" height="10" rx="2.5" />
+      <path d="M12 8V4M9 4h6" />
+      <circle cx="9.5" cy="13" r="1" />
+      <circle cx="14.5" cy="13" r="1" />
+      <path d="M3 12v3M21 12v3" />
     </>
   ),
   report: (

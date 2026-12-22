@@ -77,6 +77,18 @@ const (
 	// definitions / running them.
 	PermReportsRead   Permission = "reports.read"
 	PermReportsManage Permission = "reports.manage"
+
+	// Forecasting & what-if (Phase 11): viewing forecasts and running what-if
+	// simulations, and saving/scheduling forecast definitions.
+	PermForecastsRead   Permission = "forecasts.read"
+	PermForecastsManage Permission = "forecasts.manage"
+
+	// Proactive agents (Phase 12): viewing agents and their activity log,
+	// configuring/running agents, and approving the consequential actions an agent
+	// proposes. Approval is deliberately separated so it can be granted narrowly.
+	PermAgentsRead    Permission = "agents.read"
+	PermAgentsManage  Permission = "agents.manage"
+	PermAgentsApprove Permission = "agents.approve"
 )
 
 // grants maps each role to the permissions it holds. Higher roles are not
@@ -102,6 +114,11 @@ var grants = map[Role]map[Permission]bool{
 		PermInsightsManage:   true,
 		PermReportsRead:      true,
 		PermReportsManage:    true,
+		PermForecastsRead:    true,
+		PermForecastsManage:  true,
+		PermAgentsRead:       true,
+		PermAgentsManage:     true,
+		PermAgentsApprove:    true,
 	},
 	RoleAnalyst: {
 		PermOrgRead:     true,
@@ -125,6 +142,14 @@ var grants = map[Role]map[Permission]bool{
 		PermInsightsManage: true,
 		PermReportsRead:    true,
 		PermReportsManage:  true,
+		// Analysts run what-if forecasts and author/schedule them.
+		PermForecastsRead:   true,
+		PermForecastsManage: true,
+		// Analysts configure and run agents, and approve their proposed actions
+		// (which remain read-only intents until a human approves — spec §3.I).
+		PermAgentsRead:    true,
+		PermAgentsManage:  true,
+		PermAgentsApprove: true,
 	},
 	RoleViewer: {
 		PermOrgRead:     true,
@@ -138,6 +163,10 @@ var grants = map[Role]map[Permission]bool{
 		// Viewers see detected insights and generated reports, read-only.
 		PermInsightsRead: true,
 		PermReportsRead:  true,
+		// Viewers see forecasts and agent activity, read-only; they cannot run
+		// what-ifs, configure agents, or approve agent actions.
+		PermForecastsRead: true,
+		PermAgentsRead:    true,
 	},
 }
 
@@ -169,6 +198,8 @@ var allPermissions = []Permission{
 	PermAlertsRead, PermAlertsManage,
 	PermInsightsRead, PermInsightsManage,
 	PermReportsRead, PermReportsManage,
+	PermForecastsRead, PermForecastsManage,
+	PermAgentsRead, PermAgentsManage, PermAgentsApprove,
 }
 
 // Request is an access-control question: may the subject perform Permission on
