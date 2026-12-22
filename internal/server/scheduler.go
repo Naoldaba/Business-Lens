@@ -53,6 +53,8 @@ func (s *Server) StartScheduler(ctx context.Context) {
 					s.runReportSweep(ctx)
 					s.runForecastSweep(ctx)
 					s.runAgentSweep(ctx)
+					s.runWorkflowSweep(ctx)
+					s.runSourceSyncSweep(ctx)
 					lastInsightSweep = time.Now()
 				}
 			}
@@ -173,6 +175,51 @@ func (s *Server) runForecastSweep(ctx context.Context) {
 		}
 		if _, _, err := s.generateForecastRun(ctx, d.OrgID, d.ActorUserID, d.ID, false, ""); err != nil {
 			s.logger.WarnContext(ctx, "scheduler: forecast generation failed", "forecast", d.ID, "error", err)
+		}
+	}
+}
+
+// runWorkflowSweep evaluates every due workflow across tenants, each inside its own
+// organization's scope (Phase 13). A workflow that meets its condition QUEUES a
+// pending action request — it never executes an action itself; the human approval
+// gate always applies. Firing is idempotent per period, so a retried tick never
+// double-queues an action.
+func (s *Server) runWorkflowSweep(ctx context.Context) {
+	due, err := s.store.DueWorkflows(ctx, 200)
+	if err != nil {
+		s.logger.ErrorContext(ctx, "scheduler: list due workflows failed", "error", err)
+		return
+	}
+	for _, d := range due {
+		if ctx.Err() != nil {
+			return
+		}
+		wf, err := s.store.WorkflowByID(ctx, d.OrgID, d.ActorUserID, d.ID)
+		if err != nil {
+			s.logger.WarnContext(ctx, "scheduler: load workflow failed", "workflow", d.ID, "error", err)
+			continue
+		}
+		if _, err := s.evaluateWorkflow(ctx, d.OrgID, d.ActorUserID, wf, ""); err != nil {
+			s.logger.WarnContext(ctx, "scheduler: workflow evaluation failed", "workflow", d.ID, "error", err)
+		}
+	}
+}
+
+// runSourceSyncSweep re-syncs every data source whose scheduled sync is due, across
+// tenants, each inside its own organization's scope (Phase 14). Each sync is recorded
+// in source_syncs for the catalog's sync history.
+func (s *Server) runSourceSyncSweep(ctx context.Context) {
+	due, err := s.store.DueSourceSyncs(ctx, 200)
+	if err != nil {
+		s.logger.ErrorContext(ctx, "scheduler: list due source syncs failed", "error", err)
+		return
+	}
+	for _, d := range due {
+		if ctx.Err() != nil {
+			return
+		}
+		if err := s.runScheduledSourceSync(ctx, d); err != nil {
+			s.logger.WarnContext(ctx, "scheduler: source sync failed", "source", d.ID, "error", err)
 		}
 	}
 }

@@ -14,7 +14,9 @@ export type IconName =
   | "roles"
   | "alerts"
   | "audit"
-  | "org";
+  | "org"
+  | "action"
+  | "governance";
 
 const paths: Record<IconName, JSX.Element> = {
   analyst: <path d="M2 12h3l2-6 3 12 2.5-9L17 12h5" />,
@@ -96,6 +98,17 @@ const paths: Record<IconName, JSX.Element> = {
     <>
       <rect x="3.5" y="3.5" width="17" height="17" rx="2" />
       <path d="M8 8h2M8 12h2M8 16h2M14 8h2M14 12h2M14 16h2" />
+    </>
+  ),
+  action: (
+    <>
+      <path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" />
+    </>
+  ),
+  governance: (
+    <>
+      <path d="M12 2l8 3v6c0 5-3.5 8.5-8 11-4.5-2.5-8-6-8-11V5l8-3z" />
+      <path d="M9 12l2 2 4-4" />
     </>
   ),
 };

@@ -1989,3 +1989,125 @@ table.data td.num {
     grid-template-columns: 1fr;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Phase 13 — Controlled Actions, Phase 14 — Governance               */
+/* ------------------------------------------------------------------ */
+
+.badge-amber {
+  color: var(--orange);
+  border-color: rgba(240, 168, 120, 0.35);
+  background: var(--orange-dim);
+}
+.badge-red {
+  color: var(--danger);
+  border-color: rgba(240, 138, 138, 0.35);
+  background: rgba(240, 138, 138, 0.12);
+}
+
+/* Dry-run preview block on an action card / composer */
+.preview-box {
+  margin-top: 12px;
+  padding: 11px 13px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md, 10px);
+  background: var(--surface-2);
+}
+.preview-label {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+}
+.preview-body {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 12px;
+  white-space: pre-wrap;
+  color: var(--text-muted);
+  max-height: 160px;
+  overflow: auto;
+}
+
+/* Modal composer (reuses the drawer backdrop styling, centered) */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  z-index: 40;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 48px 16px;
+  overflow: auto;
+}
+.modal {
+  width: 100%;
+  max-width: 620px;
+}
+.modal-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+.block-label {
+  display: block;
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.block-label .input,
+.block-label textarea.input {
+  margin-top: 6px;
+  width: 100%;
+}
+
+/* Governance sensitivity chips */
+.sens-chip {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  color: var(--text-muted);
+}
+.sens-pii {
+  color: var(--orange);
+  border-color: rgba(240, 168, 120, 0.35);
+  background: var(--orange-dim);
+}
+.sens-sensitive {
+  color: var(--orange-strong);
+  border-color: rgba(240, 168, 120, 0.45);
+  background: var(--orange-dim);
+}
+.sens-restricted {
+  color: var(--danger);
+  border-color: rgba(240, 138, 138, 0.4);
+  background: rgba(240, 138, 138, 0.12);
+}
+
+/* Connector catalog grid */
+.connector-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+.connector-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.connector-card .conn-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.conn-dim {
+  opacity: 0.6;
+}

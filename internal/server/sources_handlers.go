@@ -11,6 +11,7 @@ import (
 
 	"github.com/business-lens/business-lens/internal/connectors"
 	"github.com/business-lens/business-lens/internal/fileimport"
+	"github.com/business-lens/business-lens/internal/governance"
 	"github.com/business-lens/business-lens/internal/logging"
 	"github.com/business-lens/business-lens/internal/store"
 )
@@ -76,7 +77,37 @@ func (s *Server) handleDatasetSample(w http.ResponseWriter, r *http.Request) {
 	if rows == nil {
 		rows = []map[string]any{}
 	}
+	// Phase 14: mask classified columns before the sample leaves the Go plane,
+	// when org governance policy enables masking (spec §4). Column classification
+	// is tenant-scoped, so this never leaks another tenant's data.
+	rows = s.maskSampleRows(r.Context(), caller.Session.OrganizationID, caller.User.ID,
+		r.PathValue("id"), rows)
 	writeJSON(w, http.StatusOK, map[string]any{"columns": cols, "rows": rows})
+}
+
+// maskSampleRows applies each sensitive column's masking strategy to a bounded
+// sample, honoring the org masking_enabled policy. On any lookup error it returns
+// the rows unchanged rather than failing the request (masking is defense in depth
+// over tenant-scoped data that the caller is already authorized to see).
+func (s *Server) maskSampleRows(ctx context.Context, orgID, actorUserID, datasetID string, rows []map[string]any) []map[string]any {
+	gov, err := s.store.GetGovernance(ctx, orgID, actorUserID)
+	if err != nil || !gov.MaskingEnabled {
+		return rows
+	}
+	maskBy, err := s.store.MaskingByDataset(ctx, orgID, actorUserID, datasetID)
+	if err != nil || len(maskBy) == 0 {
+		return rows
+	}
+	for _, row := range rows {
+		for col, m := range maskBy {
+			v, ok := row[col]
+			if !ok || v == nil {
+				continue
+			}
+			row[col] = governance.Mask(fmt.Sprint(v), governance.Masking(m))
+		}
+	}
+	return rows
 }
 
 // --- Create a Postgres source -------------------------------------------

@@ -690,6 +690,155 @@ export interface AgentTemplate {
   can_propose_actions: boolean;
 }
 
+// --- Controlled business actions (Phase 13) -----------------------------
+
+export type ActionType =
+  | "create_task"
+  | "draft_email"
+  | "draft_notification"
+  | "push_summary"
+  | "push_metric"
+  | "trigger_workflow";
+export type ActionStatus =
+  | "draft"
+  | "pending"
+  | "approved"
+  | "executed"
+  | "rejected"
+  | "failed"
+  | "rolled_back";
+export type DestinationKind = "email" | "slack" | "webhook" | "task";
+
+export interface ActionDestination {
+  id: string;
+  name: string;
+  kind: DestinationKind;
+  config?: Record<string, unknown>;
+  enabled: boolean;
+  created_by_name?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ActionRequest {
+  id: string;
+  action_type: ActionType;
+  title: string;
+  detail: string;
+  destination_id?: string;
+  destination_name?: string;
+  destination_kind?: string;
+  payload?: Record<string, unknown>;
+  preview?: Record<string, unknown>;
+  status: ActionStatus;
+  requires_approval: boolean;
+  source_type: string;
+  source_ref?: string;
+  result?: Record<string, unknown>;
+  rollback_ref?: string;
+  workflow_id?: string;
+  created_by_name?: string;
+  decided_by_name?: string;
+  decided_at?: string;
+  executed_at?: string;
+  note?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Task {
+  id: string;
+  title: string;
+  detail: string;
+  status: "open" | "done" | "cancelled";
+  priority: "low" | "normal" | "high";
+  source_type: string;
+  source_ref?: string;
+  due_date?: string;
+  assignee_name?: string;
+  created_by_name?: string;
+  created_at: string;
+  updated_at: string;
+  completed_at?: string;
+}
+
+export interface Workflow {
+  id: string;
+  name: string;
+  description: string;
+  trigger_type: "metric_threshold" | "insight";
+  metric_id?: string;
+  metric_key?: string;
+  metric_name?: string;
+  comparison: AlertComparison;
+  threshold: number;
+  min_severity: InsightSeverity;
+  action_type: ActionType;
+  destination_id?: string;
+  action_payload?: Record<string, unknown>;
+  cadence: AlertCadence;
+  enabled: boolean;
+  last_triggered_at?: string;
+  last_evaluated_at?: string;
+  next_run_at?: string;
+  created_by_name?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+// --- Expanded connectivity & governance (Phase 14) ----------------------
+
+export type ConnectorCategory = "database" | "warehouse" | "file" | "sheets" | "saas";
+export type ConnectorAvailability = "available" | "planned";
+
+export interface ConnectorType {
+  kind: string;
+  label: string;
+  category: ConnectorCategory;
+  availability: ConnectorAvailability;
+  read_only: boolean;
+  scheduled_sync: boolean;
+  incremental: boolean;
+  description: string;
+  approved: boolean;
+}
+
+export interface GovernanceSettings {
+  retention_days: number;
+  masking_enabled: boolean;
+  export_enabled: boolean;
+  approved_source_kinds: string[];
+  approved_models: string[];
+  updated_by_name?: string;
+  updated_at: string;
+}
+
+export type Sensitivity = "none" | "pii" | "sensitive" | "restricted";
+export type ColumnMasking = "none" | "mask" | "hash" | "redact";
+
+export interface SensitiveColumn {
+  dataset_id: string;
+  dataset_name: string;
+  source_name: string;
+  column: string;
+  data_type: string;
+  sensitivity: Sensitivity;
+  sensitivity_source: "auto" | "manual";
+  masking: ColumnMasking;
+}
+
+export interface SourceSync {
+  id: string;
+  trigger: "manual" | "scheduled";
+  mode: string;
+  status: "running" | "completed" | "failed";
+  datasets_count: number;
+  rows_count: number;
+  message?: string;
+  started_at: string;
+  finished_at?: string;
+}
+
 /** serverFetch calls the API from a server component, forwarding the session. */
 export async function serverFetch(
   path: string,

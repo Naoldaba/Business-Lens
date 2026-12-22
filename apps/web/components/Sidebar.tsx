@@ -23,6 +23,7 @@ const workspace: NavItem[] = [
   { label: "Insights", href: "/insights", icon: "insight" },
   { label: "Forecasts", href: "/forecasts", icon: "forecast" },
   { label: "AI Agents", href: "/agents", icon: "agent" },
+  { label: "Actions", href: "/actions", icon: "action" },
   { label: "Dashboards", href: "/dashboards", icon: "dashboard" },
   { label: "Reports", href: "/reports", icon: "report" },
   { label: "Saved Analyses", href: "/analyses", icon: "saved" },
@@ -34,6 +35,7 @@ const governance: NavItem[] = [
   { label: "Members", href: "/admin/members", icon: "members" },
   { label: "Roles", href: "/admin/roles", icon: "roles" },
   { label: "Alerts", href: "/alerts", icon: "alerts" },
+  { label: "Governance", href: "/admin/governance", icon: "governance" },
   { label: "Audit Log", href: "/admin/audit", icon: "audit" },
   { label: "Organization", href: "/admin/settings", icon: "org" },
 ];
@@ -73,16 +75,19 @@ export default function Sidebar({
   alertCount = 0,
   insightCount = 0,
   agentCount = 0,
+  actionCount = 0,
 }: {
   me: Me;
   alertCount?: number;
   insightCount?: number;
   agentCount?: number;
+  actionCount?: number;
 }) {
   const pathname = usePathname();
   const workspaceNav = workspace.map((item) => {
     if (item.label === "Insights" && insightCount > 0) return { ...item, count: insightCount };
     if (item.label === "AI Agents" && agentCount > 0) return { ...item, count: agentCount };
+    if (item.label === "Actions" && actionCount > 0) return { ...item, count: actionCount };
     return item;
   });
   const governanceNav = governance.map((item) =>

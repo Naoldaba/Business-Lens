@@ -21,11 +21,13 @@ export default async function AppShell({
   let alertCount = 0;
   let insightCount = 0;
   let agentCount = 0;
+  let actionCount = 0;
   try {
-    const [ares, ires, apres] = await Promise.all([
+    const [ares, ires, apres, actres] = await Promise.all([
       serverFetch("/v1/alerts/events?limit=1"),
       serverFetch("/v1/insights?status=open&limit=1"),
       serverFetch("/v1/agents/approvals?status=pending&limit=1"),
+      serverFetch("/v1/actions?status=pending&limit=1"),
     ]);
     if (ares.status === 200) {
       const data = (await ares.json()) as { unacknowledged?: number };
@@ -39,13 +41,23 @@ export default async function AppShell({
       const data = (await apres.json()) as { pending?: number };
       agentCount = data.pending ?? 0;
     }
+    if (actres.status === 200) {
+      const data = (await actres.json()) as { pending?: number };
+      actionCount = data.pending ?? 0;
+    }
   } catch {
     // ignore
   }
 
   return (
     <div className="shell">
-      <Sidebar me={me} alertCount={alertCount} insightCount={insightCount} agentCount={agentCount} />
+      <Sidebar
+        me={me}
+        alertCount={alertCount}
+        insightCount={insightCount}
+        agentCount={agentCount}
+        actionCount={actionCount}
+      />
       <div className="content">
         <div className="topbar">
           {/* Governed data posture — echoes the read-only source pill in the

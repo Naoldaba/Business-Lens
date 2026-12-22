@@ -176,6 +176,32 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("DELETE /v1/agents/{id}", s.requirePermission(rbac.PermAgentsManage, s.handleDeleteAgent))
 	mux.HandleFunc("POST /v1/agents/{id}/run", s.requirePermission(rbac.PermAgentsManage, s.handleRunAgent))
 
+	// --- Controlled business actions (Phase 13) ---
+	mux.HandleFunc("GET /v1/actions", s.requirePermission(rbac.PermActionsRead, s.handleListActions))
+	mux.HandleFunc("POST /v1/actions", s.requirePermission(rbac.PermActionsManage, s.handleCreateAction))
+	mux.HandleFunc("POST /v1/actions/{id}/decision", s.requirePermission(rbac.PermActionsApprove, s.handleDecideAction))
+	mux.HandleFunc("POST /v1/actions/{id}/rollback", s.requirePermission(rbac.PermActionsApprove, s.handleRollbackAction))
+	mux.HandleFunc("GET /v1/action-destinations", s.requirePermission(rbac.PermActionsRead, s.handleListDestinations))
+	mux.HandleFunc("POST /v1/action-destinations", s.requirePermission(rbac.PermActionsManage, s.handleCreateDestination))
+	mux.HandleFunc("DELETE /v1/action-destinations/{id}", s.requirePermission(rbac.PermActionsManage, s.handleDeleteDestination))
+	mux.HandleFunc("GET /v1/tasks", s.requirePermission(rbac.PermActionsRead, s.handleListTasks))
+	mux.HandleFunc("POST /v1/tasks", s.requirePermission(rbac.PermActionsManage, s.handleCreateTask))
+	mux.HandleFunc("POST /v1/tasks/{id}/status", s.requirePermission(rbac.PermActionsManage, s.handleSetTaskStatus))
+	mux.HandleFunc("GET /v1/workflows", s.requirePermission(rbac.PermActionsRead, s.handleListWorkflows))
+	mux.HandleFunc("POST /v1/workflows", s.requirePermission(rbac.PermActionsManage, s.handleCreateWorkflow))
+	mux.HandleFunc("PATCH /v1/workflows/{id}", s.requirePermission(rbac.PermActionsManage, s.handleUpdateWorkflow))
+	mux.HandleFunc("DELETE /v1/workflows/{id}", s.requirePermission(rbac.PermActionsManage, s.handleDeleteWorkflow))
+	mux.HandleFunc("POST /v1/workflows/{id}/run", s.requirePermission(rbac.PermActionsManage, s.handleRunWorkflow))
+
+	// --- Expanded connectivity & governance (Phase 14) ---
+	mux.HandleFunc("GET /v1/connectors", s.requirePermission(rbac.PermSourcesRead, s.handleListConnectors))
+	mux.HandleFunc("GET /v1/sources/{id}/syncs", s.requirePermission(rbac.PermSourcesRead, s.handleListSourceSyncs))
+	mux.HandleFunc("PATCH /v1/sources/{id}/sync-schedule", s.requirePermission(rbac.PermSourcesManage, s.handleUpdateSyncSchedule))
+	mux.HandleFunc("GET /v1/governance", s.requirePermission(rbac.PermGovernanceRead, s.handleGetGovernance))
+	mux.HandleFunc("PUT /v1/governance", s.requirePermission(rbac.PermGovernanceManage, s.handleUpdateGovernance))
+	mux.HandleFunc("GET /v1/governance/sensitive-columns", s.requirePermission(rbac.PermGovernanceRead, s.handleListSensitiveColumns))
+	mux.HandleFunc("POST /v1/datasets/{id}/columns/{column}/sensitivity", s.requirePermission(rbac.PermGovernanceManage, s.handleSetColumnSensitivity))
+
 	// authenticate runs on every request to populate the caller context; it
 	// never blocks (requireAuth / requirePermission do the gating).
 	return s.authenticate(mux)

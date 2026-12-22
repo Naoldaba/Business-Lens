@@ -89,6 +89,20 @@ const (
 	PermAgentsRead    Permission = "agents.read"
 	PermAgentsManage  Permission = "agents.manage"
 	PermAgentsApprove Permission = "agents.approve"
+
+	// Controlled business actions (Phase 13): viewing actions/tasks/workflows,
+	// composing actions and managing destinations/workflows/tasks, and approving
+	// the consequential actions before they execute. Approval is deliberately
+	// separated so it can be granted narrowly (spec §3.J, §10).
+	PermActionsRead    Permission = "actions.read"
+	PermActionsManage  Permission = "actions.manage"
+	PermActionsApprove Permission = "actions.approve"
+
+	// Governance & connectivity hardening (Phase 14): viewing the connector
+	// catalog, sync history, and column sensitivity, and managing org governance
+	// policy (retention, approved sources/models, masking) and classifications.
+	PermGovernanceRead   Permission = "governance.read"
+	PermGovernanceManage Permission = "governance.manage"
 )
 
 // grants maps each role to the permissions it holds. Higher roles are not
@@ -119,6 +133,11 @@ var grants = map[Role]map[Permission]bool{
 		PermAgentsRead:       true,
 		PermAgentsManage:     true,
 		PermAgentsApprove:    true,
+		PermActionsRead:      true,
+		PermActionsManage:    true,
+		PermActionsApprove:   true,
+		PermGovernanceRead:   true,
+		PermGovernanceManage: true,
 	},
 	RoleAnalyst: {
 		PermOrgRead:     true,
@@ -150,6 +169,14 @@ var grants = map[Role]map[Permission]bool{
 		PermAgentsRead:    true,
 		PermAgentsManage:  true,
 		PermAgentsApprove: true,
+		// Analysts compose controlled actions, manage workflows/destinations, and
+		// approve actions (every consequential action still awaits this gate).
+		PermActionsRead:    true,
+		PermActionsManage:  true,
+		PermActionsApprove: true,
+		// Analysts view governance posture (classifications, sync history) but do
+		// not change org governance policy — that stays admin-only.
+		PermGovernanceRead: true,
 	},
 	RoleViewer: {
 		PermOrgRead:     true,
@@ -167,6 +194,10 @@ var grants = map[Role]map[Permission]bool{
 		// what-ifs, configure agents, or approve agent actions.
 		PermForecastsRead: true,
 		PermAgentsRead:    true,
+		// Viewers see actions/tasks and governance posture, read-only; they cannot
+		// compose, approve, or change policy.
+		PermActionsRead:    true,
+		PermGovernanceRead: true,
 	},
 }
 
@@ -200,6 +231,8 @@ var allPermissions = []Permission{
 	PermReportsRead, PermReportsManage,
 	PermForecastsRead, PermForecastsManage,
 	PermAgentsRead, PermAgentsManage, PermAgentsApprove,
+	PermActionsRead, PermActionsManage, PermActionsApprove,
+	PermGovernanceRead, PermGovernanceManage,
 }
 
 // Request is an access-control question: may the subject perform Permission on

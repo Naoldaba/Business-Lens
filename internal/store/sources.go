@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/business-lens/business-lens/internal/governance"
 	"github.com/business-lens/business-lens/internal/id"
 )
 
@@ -29,6 +30,11 @@ type DataSource struct {
 	LastError    string     `json:"last_error,omitempty"`
 	LastTestedAt *time.Time `json:"last_tested_at,omitempty"`
 	LastSyncedAt *time.Time `json:"last_synced_at,omitempty"`
+	// Phase 14 scheduled sync: cadence (manual|hourly|daily|weekly), mode
+	// (full|incremental), and the next scheduled run.
+	SyncCadence  string     `json:"sync_cadence,omitempty"`
+	SyncMode     string     `json:"sync_mode,omitempty"`
+	NextSyncAt   *time.Time `json:"next_sync_at,omitempty"`
 	DatasetCount int        `json:"dataset_count"`
 	CreatedAt    time.Time  `json:"created_at"`
 	UpdatedAt    time.Time  `json:"updated_at"`
@@ -62,6 +68,9 @@ type DatasetColumn struct {
 	DistinctCount *int64   `json:"distinct_count,omitempty"`
 	SampleValues  []string `json:"sample_values,omitempty"`
 	QualityFlags  []string `json:"quality_flags,omitempty"`
+	// Phase 14 governance: data-sensitivity class + masking strategy.
+	Sensitivity string `json:"sensitivity,omitempty"`
+	Masking     string `json:"masking,omitempty"`
 }
 
 // DatasetRelationship is a discovered foreign-key relationship, resolved to
@@ -297,13 +306,20 @@ func insertDataset(ctx context.Context, tx pgx.Tx, orgID, sourceID string, d Dis
 	for _, c := range d.Columns {
 		sampleJSON, _ := json.Marshal(orEmpty(c.SampleValues))
 		flagsJSON, _ := json.Marshal(orEmpty(c.QualityFlags))
+		// Phase 14: auto-classify the column's data sensitivity at discovery
+		// (deterministic, Go-plane heuristic). An admin can override later; this
+		// only ever sets the initial 'auto' classification (spec §4).
+		cls := governance.Classify(c.Name, c.DataType)
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO dataset_columns
 			   (id, organization_id, dataset_id, ordinal, name, data_type, source_type,
-			    nullable, is_primary_key, null_count, distinct_count, sample_values, quality_flags)
-			 VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13::jsonb)`,
+			    nullable, is_primary_key, null_count, distinct_count, sample_values, quality_flags,
+			    sensitivity, masking, sensitivity_source)
+			 VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13::jsonb,
+			         $14, $15, 'auto')`,
 			id.NewUUID(), orgID, datasetID, c.Ordinal, c.Name, c.DataType, c.SourceType,
 			c.Nullable, c.IsPrimaryKey, c.NullCount, c.DistinctCount, string(sampleJSON), string(flagsJSON),
+			string(cls.Sensitivity), string(cls.Masking),
 		); err != nil {
 			return "", fmt.Errorf("store: insert column %q: %w", c.Name, err)
 		}
@@ -431,7 +447,8 @@ func (s *Store) ListDataSources(ctx context.Context, orgID, actorUserID string) 
 		rows, err := tx.Query(ctx,
 			`SELECT ds.id::text, ds.name, ds.kind, ds.status, ds.host, ds.port,
 			        ds.database_name, ds.db_username, ds.ssl_mode, ds.last_error,
-			        ds.last_tested_at, ds.last_synced_at, ds.created_at, ds.updated_at,
+			        ds.last_tested_at, ds.last_synced_at, ds.sync_cadence, ds.sync_mode, ds.next_sync_at,
+			        ds.created_at, ds.updated_at,
 			        (SELECT count(*) FROM datasets d WHERE d.source_id = ds.id)
 			 FROM data_sources ds
 			 WHERE ds.organization_id = $1::uuid
@@ -446,7 +463,8 @@ func (s *Store) ListDataSources(ctx context.Context, orgID, actorUserID string) 
 			var d DataSource
 			if err := rows.Scan(&d.ID, &d.Name, &d.Kind, &d.Status, &d.Host, &d.Port,
 				&d.Database, &d.DBUsername, &d.SSLMode, &d.LastError,
-				&d.LastTestedAt, &d.LastSyncedAt, &d.CreatedAt, &d.UpdatedAt, &d.DatasetCount); err != nil {
+				&d.LastTestedAt, &d.LastSyncedAt, &d.SyncCadence, &d.SyncMode, &d.NextSyncAt,
+				&d.CreatedAt, &d.UpdatedAt, &d.DatasetCount); err != nil {
 				return fmt.Errorf("store: scan source: %w", err)
 			}
 			out = append(out, d)
@@ -471,12 +489,14 @@ func (s *Store) DataSourceByID(ctx context.Context, orgID, actorUserID, sourceID
 		d := &detail.Source
 		err := tx.QueryRow(ctx,
 			`SELECT id::text, name, kind, status, host, port, database_name, db_username,
-			        ssl_mode, last_error, last_tested_at, last_synced_at, created_at, updated_at,
+			        ssl_mode, last_error, last_tested_at, last_synced_at, sync_cadence, sync_mode, next_sync_at,
+			        created_at, updated_at,
 			        (SELECT count(*) FROM datasets ds WHERE ds.source_id = data_sources.id)
 			 FROM data_sources WHERE id = $1::uuid`,
 			sourceID,
 		).Scan(&d.ID, &d.Name, &d.Kind, &d.Status, &d.Host, &d.Port, &d.Database,
 			&d.DBUsername, &d.SSLMode, &d.LastError, &d.LastTestedAt, &d.LastSyncedAt,
+			&d.SyncCadence, &d.SyncMode, &d.NextSyncAt,
 			&d.CreatedAt, &d.UpdatedAt, &d.DatasetCount)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
@@ -542,7 +562,8 @@ func loadDatasets(ctx context.Context, tx pgx.Tx, sourceID string) ([]Dataset, e
 	colRows, err := tx.Query(ctx,
 		`SELECT c.dataset_id::text, c.name, c.ordinal, c.data_type, c.source_type,
 		        c.nullable, c.is_primary_key, coalesce(c.references_dataset::text,''),
-		        c.references_column, c.null_count, c.distinct_count, c.sample_values, c.quality_flags
+		        c.references_column, c.null_count, c.distinct_count, c.sample_values, c.quality_flags,
+		        c.sensitivity, c.masking
 		 FROM dataset_columns c
 		 JOIN datasets d ON d.id = c.dataset_id
 		 WHERE d.source_id = $1::uuid
@@ -559,7 +580,8 @@ func loadDatasets(ctx context.Context, tx pgx.Tx, sourceID string) ([]Dataset, e
 		var sampleJSON, flagsJSON []byte
 		if err := colRows.Scan(&datasetID, &c.Name, &c.Ordinal, &c.DataType, &c.SourceType,
 			&c.Nullable, &c.IsPrimaryKey, &c.ReferencesID, &c.ReferencesCol,
-			&c.NullCount, &c.DistinctCount, &sampleJSON, &flagsJSON); err != nil {
+			&c.NullCount, &c.DistinctCount, &sampleJSON, &flagsJSON,
+			&c.Sensitivity, &c.Masking); err != nil {
 			return nil, fmt.Errorf("store: scan column: %w", err)
 		}
 		_ = json.Unmarshal(sampleJSON, &c.SampleValues)
