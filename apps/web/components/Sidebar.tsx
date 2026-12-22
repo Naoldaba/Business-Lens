@@ -20,8 +20,10 @@ interface NavItem {
 // ships. Items without an href are placeholders for upcoming phases.
 const workspace: NavItem[] = [
   { label: "AI Data Analyst", href: "/analyst", icon: "analyst" },
-  { label: "Saved Analyses", href: "/analyses", icon: "saved" },
+  { label: "Insights", href: "/insights", icon: "insight" },
   { label: "Dashboards", href: "/dashboards", icon: "dashboard" },
+  { label: "Reports", href: "/reports", icon: "report" },
+  { label: "Saved Analyses", href: "/analyses", icon: "saved" },
   { label: "Data Sources", href: "/sources", icon: "data" },
   { label: "Metric Catalog", href: "/metrics", icon: "metric" },
 ];
@@ -64,8 +66,19 @@ function NavRow({ item, pathname }: { item: NavItem; pathname: string }) {
   );
 }
 
-export default function Sidebar({ me, alertCount = 0 }: { me: Me; alertCount?: number }) {
+export default function Sidebar({
+  me,
+  alertCount = 0,
+  insightCount = 0,
+}: {
+  me: Me;
+  alertCount?: number;
+  insightCount?: number;
+}) {
   const pathname = usePathname();
+  const workspaceNav = workspace.map((item) =>
+    item.label === "Insights" && insightCount > 0 ? { ...item, count: insightCount } : item,
+  );
   const governanceNav = governance.map((item) =>
     item.label === "Alerts" && alertCount > 0 ? { ...item, count: alertCount } : item,
   );
@@ -83,7 +96,7 @@ export default function Sidebar({ me, alertCount = 0 }: { me: Me; alertCount?: n
 
       <div className="nav-section">Workspace</div>
       <nav className="nav">
-        {workspace.map((item) => (
+        {workspaceNav.map((item) => (
           <NavRow key={item.label} item={item} pathname={pathname} />
         ))}
       </nav>

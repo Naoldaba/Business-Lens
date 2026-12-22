@@ -1335,13 +1335,174 @@ table.data td.num {
   gap: 10px;
 }
 
+/* ===================================== Insights (Phase 9) */
+.hypothesis-note {
+  margin-bottom: 18px;
+}
+.insight-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+/* A severity accent on the left edge: green (info) → orange (warning) → red
+   (critical), matching the design system's trust→action→alarm reading. */
+.insight-card {
+  border-left: 3px solid var(--border-strong);
+}
+.insight-card.insight-info {
+  border-left-color: var(--green);
+}
+.insight-card.insight-warning {
+  border-left-color: var(--orange);
+}
+.insight-card.insight-critical {
+  border-left-color: var(--danger);
+}
+.insight-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.badge.insight-sev {
+  text-transform: capitalize;
+}
+.badge.insight-sev.insight-info {
+  color: var(--green);
+  border-color: rgba(126, 224, 168, 0.35);
+  background: var(--green-dim);
+}
+.badge.insight-sev.insight-warning {
+  color: var(--orange);
+  border-color: rgba(240, 168, 120, 0.35);
+  background: var(--orange-dim);
+}
+.badge.insight-sev.insight-critical {
+  color: var(--danger);
+  border-color: #3a2630;
+  background: #2a1d22;
+}
+.kind-chip {
+  font-size: 12px;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  padding: 1px 9px;
+}
+.hyp-pill {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 10px;
+}
+.delta-chip {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.delta-chip.up {
+  color: var(--green);
+}
+.delta-chip.down {
+  color: var(--orange);
+}
+.insight-headline {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+.insight-detail {
+  margin: 0 0 12px;
+  font-size: 13.5px;
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+.insight-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* ===================================== Reports Center (Phase 10) */
+.report-grid {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: 16px;
+  align-items: start;
+}
+.report-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.report-item {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  cursor: pointer;
+  color: inherit;
+}
+.report-item:hover {
+  border-color: var(--border-strong);
+  background: #212121;
+}
+.report-item.active {
+  border-color: var(--orange);
+  background: var(--surface-2);
+}
+.report-item-name {
+  font-size: 14px;
+  font-weight: 600;
+}
+.report-item-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.report-section {
+  margin-bottom: 22px;
+}
+.report-section-heading {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+  margin: 8px 0 14px;
+}
+.report-section-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 10px;
+}
+.section-rows {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
 @media (max-width: 1040px) {
   .analyst-grid,
-  .metric-cols {
+  .metric-cols,
+  .report-grid {
     grid-template-columns: 1fr;
   }
   .tile-third {
     grid-column: span 3;
+  }
+  .section-rows {
+    grid-template-columns: 1fr;
   }
 }
 @media (max-width: 720px) {

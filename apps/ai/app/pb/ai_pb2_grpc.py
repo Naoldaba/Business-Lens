@@ -51,6 +51,11 @@ class AIServiceStub:
                 request_serializer=ai__pb2.GenerateQueryRequest.SerializeToString,
                 response_deserializer=ai__pb2.GenerateQueryResponse.FromString,
                 _registered_method=True)
+        self.DetectInsights = channel.unary_unary(
+                '/businesslens.v1.AIService/DetectInsights',
+                request_serializer=ai__pb2.DetectInsightsRequest.SerializeToString,
+                response_deserializer=ai__pb2.DetectInsightsResponse.FromString,
+                _registered_method=True)
 
 
 class AIServiceServicer:
@@ -80,6 +85,17 @@ class AIServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def DetectInsights(self, request, context):
+        """DetectInsights performs automated insight / anomaly detection (Phase 9) over
+        already-aggregated governed-metric series. Business rows never cross this
+        boundary: the Go plane resolves each metric to a bounded time series through
+        the semantic layer and sends only the aggregated points. Every signal is a
+        statistical hypothesis, never a confirmed cause (spec §10).
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_AIServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -92,6 +108,11 @@ def add_AIServiceServicer_to_server(servicer, server):
                     servicer.GenerateQuery,
                     request_deserializer=ai__pb2.GenerateQueryRequest.FromString,
                     response_serializer=ai__pb2.GenerateQueryResponse.SerializeToString,
+            ),
+            'DetectInsights': grpc.unary_unary_rpc_method_handler(
+                    servicer.DetectInsights,
+                    request_deserializer=ai__pb2.DetectInsightsRequest.FromString,
+                    response_serializer=ai__pb2.DetectInsightsResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -155,6 +176,33 @@ class AIService:
             '/businesslens.v1.AIService/GenerateQuery',
             ai__pb2.GenerateQueryRequest.SerializeToString,
             ai__pb2.GenerateQueryResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def DetectInsights(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/businesslens.v1.AIService/DetectInsights',
+            ai__pb2.DetectInsightsRequest.SerializeToString,
+            ai__pb2.DetectInsightsResponse.FromString,
             options,
             channel_credentials,
             insecure,

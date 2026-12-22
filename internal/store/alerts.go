@@ -29,7 +29,12 @@ type Alert struct {
 	MetricKey       string     `json:"metric_key,omitempty"`
 	MetricName      string     `json:"metric_name,omitempty"`
 	Name            string     `json:"name"`
-	Comparison      string     `json:"comparison"` // gt|gte|lt|lte|eq|neq
+	// Kind: 'threshold' (metric <op> threshold on a cadence, Phase 8) or 'anomaly'
+	// (fired by the Phase 9 insight engine when a signal of at least MinSeverity is
+	// detected for the metric).
+	Kind            string     `json:"kind"`
+	MinSeverity     string     `json:"min_severity"` // info|warning|critical (anomaly kind)
+	Comparison      string     `json:"comparison"`   // gt|gte|lt|lte|eq|neq
 	Threshold       float64    `json:"threshold"`
 	Cadence         string     `json:"cadence"` // hourly|daily|weekly
 	Recipients      []string   `json:"recipients"`
@@ -86,6 +91,8 @@ type CreateAlertInput struct {
 	ActorUserID   string
 	MetricID      string
 	Name          string
+	Kind          string
+	MinSeverity   string
 	Comparison    string
 	Threshold     float64
 	Cadence       string
@@ -98,37 +105,40 @@ func (s *Store) CreateAlert(ctx context.Context, in CreateAlertInput) (Alert, er
 	if in.Cadence == "" {
 		in.Cadence = "daily"
 	}
+	if in.Kind != "anomaly" {
+		in.Kind = "threshold"
+	}
+	if in.MinSeverity == "" {
+		in.MinSeverity = "warning"
+	}
+	// comparison/threshold are unused for an anomaly alert but the column has a
+	// CHECK constraint; default it so a direct store call is always valid.
+	if in.Comparison == "" {
+		in.Comparison = "gt"
+	}
 	if in.Recipients == nil {
 		in.Recipients = []string{}
 	}
-	var a Alert
 	err := s.tx(ctx, orgScope(in.OrgID, in.ActorUserID), func(ctx context.Context, tx pgx.Tx) error {
-		err := tx.QueryRow(ctx,
+		if _, err := tx.Exec(ctx,
 			`INSERT INTO alerts
-			   (id, organization_id, metric_id, name, comparison, threshold, cadence,
-			    recipients, enabled, next_run_at, created_by)
-			 VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6, $7, $8, true, now(), $9::uuid)
-			 RETURNING id::text, metric_id::text, name, comparison, threshold, cadence,
-			           recipients, enabled, last_value, last_evaluated_at, next_run_at,
-			           created_at, updated_at`,
-			alertID, in.OrgID, in.MetricID, in.Name, in.Comparison, in.Threshold, in.Cadence,
-			in.Recipients, in.ActorUserID,
-		).Scan(&a.ID, &a.MetricID, &a.Name, &a.Comparison, &a.Threshold, &a.Cadence,
-			&a.Recipients, &a.Enabled, &a.LastValue, &a.LastEvaluatedAt, &a.NextRunAt,
-			&a.CreatedAt, &a.UpdatedAt)
-		if err != nil {
+			   (id, organization_id, metric_id, name, kind, min_severity, comparison,
+			    threshold, cadence, recipients, enabled, next_run_at, created_by)
+			 VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6, $7, $8, $9, $10, true, now(), $11::uuid)`,
+			alertID, in.OrgID, in.MetricID, in.Name, in.Kind, in.MinSeverity, in.Comparison,
+			in.Threshold, in.Cadence, in.Recipients, in.ActorUserID); err != nil {
 			return fmt.Errorf("store: create alert: %w", err)
 		}
 		return insertAudit(ctx, tx, auditRecord{
 			OrgID: in.OrgID, ActorUserID: in.ActorUserID, Action: "alert.created",
 			ResourceType: "alert", ResourceID: alertID, CorrelationID: in.CorrelationID,
-			Metadata: map[string]any{"metric_id": in.MetricID, "comparison": in.Comparison, "threshold": in.Threshold},
+			Metadata: map[string]any{"metric_id": in.MetricID, "kind": in.Kind, "comparison": in.Comparison, "threshold": in.Threshold},
 		})
 	})
 	if err != nil {
 		return Alert{}, err
 	}
-	return a, nil
+	return s.AlertByID(ctx, in.OrgID, in.ActorUserID, alertID)
 }
 
 // UpdateAlertInput edits a subscription. Nil fields are left unchanged.
@@ -137,6 +147,7 @@ type UpdateAlertInput struct {
 	ActorUserID   string
 	AlertID       string
 	Name          *string
+	MinSeverity   *string
 	Comparison    *string
 	Threshold     *float64
 	Cadence       *string
@@ -155,6 +166,9 @@ func (s *Store) UpdateAlert(ctx context.Context, in UpdateAlertInput) (Alert, er
 		}
 		if in.Name != nil {
 			add("name", *in.Name)
+		}
+		if in.MinSeverity != nil {
+			add("min_severity", *in.MinSeverity)
 		}
 		if in.Comparison != nil {
 			add("comparison", *in.Comparison)
@@ -212,7 +226,7 @@ func (s *Store) DeleteAlert(ctx context.Context, orgID, actorUserID, alertID, co
 
 const alertSelect = `
 	SELECT a.id::text, a.metric_id::text, coalesce(m.metric_key,''), coalesce(m.display_name,''),
-	       a.name, a.comparison, a.threshold, a.cadence, a.recipients, a.enabled,
+	       a.name, a.kind, a.min_severity, a.comparison, a.threshold, a.cadence, a.recipients, a.enabled,
 	       a.last_value, a.last_evaluated_at, a.next_run_at,
 	       coalesce(u.name, u.email, ''), a.created_at, a.updated_at
 	FROM alerts a
@@ -222,7 +236,7 @@ const alertSelect = `
 func scanAlert(row pgx.Row) (Alert, error) {
 	var a Alert
 	err := row.Scan(&a.ID, &a.MetricID, &a.MetricKey, &a.MetricName,
-		&a.Name, &a.Comparison, &a.Threshold, &a.Cadence, &a.Recipients, &a.Enabled,
+		&a.Name, &a.Kind, &a.MinSeverity, &a.Comparison, &a.Threshold, &a.Cadence, &a.Recipients, &a.Enabled,
 		&a.LastValue, &a.LastEvaluatedAt, &a.NextRunAt,
 		&a.CreatedByName, &a.CreatedAt, &a.UpdatedAt)
 	return a, err
@@ -342,7 +356,7 @@ func (s *Store) DueAlerts(ctx context.Context, limit int) ([]DueAlert, error) {
 			`SELECT id::text, organization_id::text, coalesce(created_by::text,''),
 			        metric_id::text, name, comparison, threshold, cadence, recipients
 			 FROM alerts
-			 WHERE enabled AND (next_run_at IS NULL OR next_run_at <= now())
+			 WHERE enabled AND kind = 'threshold' AND (next_run_at IS NULL OR next_run_at <= now())
 			 ORDER BY next_run_at NULLS FIRST
 			 LIMIT $1`, limit)
 		if err != nil {

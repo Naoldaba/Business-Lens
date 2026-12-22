@@ -67,6 +67,16 @@ const (
 	// the AI weekly business summary.
 	PermAlertsRead   Permission = "alerts.read"
 	PermAlertsManage Permission = "alerts.manage"
+
+	// Automated insights (Phase 9): viewing detected signals, and triaging them
+	// / managing governed targets and anomaly subscriptions.
+	PermInsightsRead   Permission = "insights.read"
+	PermInsightsManage Permission = "insights.manage"
+
+	// Reports Center (Phase 10): viewing generated reports, and authoring report
+	// definitions / running them.
+	PermReportsRead   Permission = "reports.read"
+	PermReportsManage Permission = "reports.manage"
 )
 
 // grants maps each role to the permissions it holds. Higher roles are not
@@ -88,6 +98,10 @@ var grants = map[Role]map[Permission]bool{
 		PermDashboardsManage: true,
 		PermAlertsRead:       true,
 		PermAlertsManage:     true,
+		PermInsightsRead:     true,
+		PermInsightsManage:   true,
+		PermReportsRead:      true,
+		PermReportsManage:    true,
 	},
 	RoleAnalyst: {
 		PermOrgRead:     true,
@@ -106,6 +120,11 @@ var grants = map[Role]map[Permission]bool{
 		PermDashboardsManage: true,
 		PermAlertsRead:       true,
 		PermAlertsManage:     true,
+		// Analysts triage insights, set governed targets, and author reports.
+		PermInsightsRead:   true,
+		PermInsightsManage: true,
+		PermReportsRead:    true,
+		PermReportsManage:  true,
 	},
 	RoleViewer: {
 		PermOrgRead:     true,
@@ -116,6 +135,9 @@ var grants = map[Role]map[Permission]bool{
 		// build boards or change subscriptions.
 		PermDashboardsRead: true,
 		PermAlertsRead:     true,
+		// Viewers see detected insights and generated reports, read-only.
+		PermInsightsRead: true,
+		PermReportsRead:  true,
 	},
 }
 
@@ -145,6 +167,8 @@ var allPermissions = []Permission{
 	PermDataQuery, PermMetricsRead, PermMetricsManage,
 	PermDashboardsRead, PermDashboardsManage,
 	PermAlertsRead, PermAlertsManage,
+	PermInsightsRead, PermInsightsManage,
+	PermReportsRead, PermReportsManage,
 }
 
 // Request is an access-control question: may the subject perform Permission on

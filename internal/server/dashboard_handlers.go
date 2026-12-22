@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/business-lens/business-lens/internal/logging"
 	"github.com/business-lens/business-lens/internal/semantic"
@@ -83,11 +84,14 @@ func (s *Server) handleGetDashboard(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, "get dashboard", err)
 		return
 	}
+	// A board-level time range (Phase 10 cross-filter) applies to every metric
+	// tile, so one control reframes the whole dashboard.
+	win := boardWindow(d.Filters)
 	// Enrich each tile with its resolved data so the board renders in one round
 	// trip. Business rows are produced here (Go plane) under the caller's scope.
 	enriched := make([]map[string]any, 0, len(tiles))
 	for _, t := range tiles {
-		enriched = append(enriched, s.enrichTile(r.Context(), orgID, userID, t))
+		enriched = append(enriched, s.enrichTile(r.Context(), orgID, userID, t, win))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"dashboard": d, "tiles": enriched})
 }
@@ -226,7 +230,7 @@ func (s *Server) handleAddTile(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, "add tile", err)
 		return
 	}
-	enriched := s.enrichTile(r.Context(), caller.Session.OrganizationID, caller.User.ID, tile)
+	enriched := s.enrichTile(r.Context(), caller.Session.OrganizationID, caller.User.ID, tile, tileWindow{})
 	writeJSON(w, http.StatusCreated, map[string]any{"tile": enriched})
 }
 
@@ -311,11 +315,52 @@ type tileConfig struct {
 	GroupBy   []string `json:"group_by"`
 }
 
+// tileWindow is the board-level time range (Phase 10 cross-filter) applied to
+// metric tiles. Zero value means "all time" (no window).
+type tileWindow struct {
+	From  time.Time
+	To    time.Time
+	Has   bool
+	Label string
+}
+
+// boardWindow derives a tileWindow from a dashboard's filters JSON. The filter
+// shape is {"time_range":"last_90d"|"last_30d"|"last_6m"|"last_12m"|"ytd"|"all"}.
+func boardWindow(filters json.RawMessage) tileWindow {
+	if len(filters) == 0 {
+		return tileWindow{}
+	}
+	var f struct {
+		TimeRange string `json:"time_range"`
+	}
+	if json.Unmarshal(filters, &f) != nil || f.TimeRange == "" || f.TimeRange == "all" {
+		return tileWindow{}
+	}
+	now := time.Now().UTC()
+	to := now
+	var from time.Time
+	switch f.TimeRange {
+	case "last_30d":
+		from = now.AddDate(0, 0, -30)
+	case "last_90d":
+		from = now.AddDate(0, 0, -90)
+	case "last_6m":
+		from = now.AddDate(0, -6, 0)
+	case "last_12m":
+		from = now.AddDate(0, -12, 0)
+	case "ytd":
+		from = time.Date(now.Year(), 1, 1, 0, 0, 0, 0, time.UTC)
+	default:
+		return tileWindow{}
+	}
+	return tileWindow{From: from, To: to, Has: true, Label: f.TimeRange}
+}
+
 // enrichTile attaches a tile's resolved data: an AnalystResult-shaped envelope
 // for metric/analysis tiles (so the web reuses the Phase 5 result renderer), the
 // latest weekly summary for a summary tile, or an honest error when the governed
 // object no longer resolves — never an invented value (spec §10).
-func (s *Server) enrichTile(ctx context.Context, orgID, userID string, t store.DashboardTile) map[string]any {
+func (s *Server) enrichTile(ctx context.Context, orgID, userID string, t store.DashboardTile, win tileWindow) map[string]any {
 	out := map[string]any{
 		"id": t.ID, "seq": t.Seq, "tile_type": t.TileType, "title": t.Title,
 		"subtitle": t.Subtitle, "width": t.Width, "metric_id": t.MetricID,
@@ -353,7 +398,7 @@ func (s *Server) enrichTile(ctx context.Context, orgID, userID string, t store.D
 			out["data"] = tileError("This tile's metric is no longer available.")
 			return out
 		}
-		out["data"] = s.resolveMetricTile(ctx, orgID, userID, t)
+		out["data"] = s.resolveMetricTile(ctx, orgID, userID, t, win)
 		return out
 	}
 }
@@ -361,7 +406,7 @@ func (s *Server) enrichTile(ctx context.Context, orgID, userID string, t store.D
 // resolveMetricTile compiles and runs the tile's metric with the request its
 // config implies (a grain → a time series, a group-by → a breakdown, neither → a
 // KPI) and returns an AnalystResult-shaped envelope.
-func (s *Server) resolveMetricTile(ctx context.Context, orgID, userID string, t store.DashboardTile) map[string]any {
+func (s *Server) resolveMetricTile(ctx context.Context, orgID, userID string, t store.DashboardTile, win tileWindow) map[string]any {
 	var cfg tileConfig
 	if len(t.Config) > 0 {
 		_ = json.Unmarshal(t.Config, &cfg)
@@ -395,7 +440,18 @@ func (s *Server) resolveMetricTile(ctx context.Context, orgID, userID string, t 
 		chart = "kpi"
 	}
 
+	// Apply the board-level time window (Phase 10 cross-filter). If the metric has
+	// no time column, Compile rejects the range — fall back to the unwindowed
+	// resolution so one non-time metric never blanks the whole board.
+	if win.Has {
+		req.From = win.From
+		req.To = win.To
+	}
 	reading, err := s.resolveMetric(ctx, orgID, userID, t.MetricID, req)
+	if err != nil && win.Has {
+		req.From, req.To = nil, nil
+		reading, err = s.resolveMetric(ctx, orgID, userID, t.MetricID, req)
+	}
 	if err != nil {
 		return tileError("This metric could not be resolved: " + err.Error())
 	}

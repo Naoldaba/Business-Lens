@@ -20,6 +20,17 @@ import type {
 
 const WIDTHS: TileWidth[] = ["third", "half", "full"];
 
+// Board-level time ranges (Phase 10 cross-filter): one control reframes every
+// metric tile on the board.
+const TIME_RANGES: { value: string; label: string }[] = [
+  { value: "all", label: "All time" },
+  { value: "last_30d", label: "Last 30 days" },
+  { value: "last_90d", label: "Last 90 days" },
+  { value: "last_6m", label: "Last 6 months" },
+  { value: "last_12m", label: "Last 12 months" },
+  { value: "ytd", label: "Year to date" },
+];
+
 function isSummaryData(d: unknown): d is TileSummaryData {
   return !!d && typeof d === "object" && "headline" in (d as object);
 }
@@ -42,7 +53,39 @@ export default function DashboardDetailClient({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const initialRange =
+    typeof detail.dashboard.filters?.time_range === "string"
+      ? (detail.dashboard.filters.time_range as string)
+      : "all";
+  const [timeRange, setTimeRange] = useState(initialRange);
+  const [rangeBusy, setRangeBusy] = useState(false);
+
   const publishedMetrics = metrics.filter((m) => m.status === "published");
+
+  // Changing the board time range persists it, then re-resolves every tile under
+  // the new window in a single round trip (business rows stay in the Go plane).
+  async function changeTimeRange(next: string) {
+    setTimeRange(next);
+    setRangeBusy(true);
+    setError(null);
+    const patch = await api<{ dashboard: Dashboard }>(`/v1/dashboards/${dashboard.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ filters: { time_range: next } }),
+    });
+    if (!patch.ok) {
+      setRangeBusy(false);
+      setError(patch.error ?? "Could not apply the time range");
+      return;
+    }
+    const res = await api<{ dashboard: Dashboard; tiles: DashboardTile[] }>(
+      `/v1/dashboards/${dashboard.id}`,
+    );
+    setRangeBusy(false);
+    if (res.ok && res.data) {
+      setDashboard(res.data.dashboard);
+      setTiles(res.data.tiles);
+    }
+  }
 
   async function toggleShare() {
     const next = dashboard.visibility === "org" ? "private" : "org";
@@ -122,6 +165,25 @@ export default function DashboardDetailClient({
           <span className="dot" /> {dashboard.visibility === "org" ? "Shared within org" : "Private draft"}
         </span>
         <span className="badge mono">{tiles.length} tiles</span>
+        <span className="save-inline" style={{ marginLeft: "auto" }}>
+          <label className="muted" style={{ fontSize: 12 }} htmlFor="board-range">
+            Time range
+          </label>
+          <select
+            id="board-range"
+            className="select"
+            style={{ padding: "5px 9px", fontSize: 13 }}
+            value={timeRange}
+            disabled={rangeBusy}
+            onChange={(e) => changeTimeRange(e.target.value)}
+          >
+            {TIME_RANGES.map((r) => (
+              <option key={r.value} value={r.value}>
+                {r.label}
+              </option>
+            ))}
+          </select>
+        </span>
         {canManage && (
           <button className="link-btn" style={{ color: "var(--danger)" }} onClick={deleteBoard}>
             Delete board

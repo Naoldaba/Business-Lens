@@ -33,7 +33,7 @@ func (s *Server) StartScheduler(ctx context.Context) {
 		first := time.NewTimer(3 * time.Second)
 		defer first.Stop()
 
-		var lastSummarySweep time.Time
+		var lastSummarySweep, lastInsightSweep time.Time
 		for {
 			select {
 			case <-ctx.Done():
@@ -43,10 +43,15 @@ func (s *Server) StartScheduler(ctx context.Context) {
 				s.runAlertSweep(ctx)
 			case <-ticker.C:
 				s.runAlertSweep(ctx)
-				// Weekly-summary generation is heavier; run it at most hourly.
+				// Weekly-summary and insight generation are heavier; run hourly.
 				if time.Since(lastSummarySweep) >= time.Hour {
 					s.runSummarySweep(ctx)
 					lastSummarySweep = time.Now()
+				}
+				if time.Since(lastInsightSweep) >= time.Hour {
+					s.runInsightSweep(ctx)
+					s.runReportSweep(ctx)
+					lastInsightSweep = time.Now()
 				}
 			}
 		}
@@ -102,6 +107,47 @@ func (s *Server) runSummarySweep(ctx context.Context) {
 		}
 		if _, err := s.buildWeeklySummary(ctx, o.OrgID, o.ActorUserID, ""); err != nil {
 			s.logger.WarnContext(ctx, "scheduler: weekly summary failed", "org", o.OrgID, "error", err)
+		}
+	}
+}
+
+// runInsightSweep generates automated insights for each org that has published
+// metrics (Phase 9). Generation is idempotent, so re-running never duplicates a
+// signal, and a missing AI service simply skips the sweep.
+func (s *Server) runInsightSweep(ctx context.Context) {
+	if s.ai == nil {
+		return
+	}
+	orgs, err := s.store.OrgsWithPublishedMetrics(ctx)
+	if err != nil {
+		s.logger.ErrorContext(ctx, "scheduler: list orgs for insights failed", "error", err)
+		return
+	}
+	for _, o := range orgs {
+		if ctx.Err() != nil {
+			return
+		}
+		if _, err := s.generateInsights(ctx, o.OrgID, o.ActorUserID, ""); err != nil {
+			s.logger.WarnContext(ctx, "scheduler: insight generation failed", "org", o.OrgID, "error", err)
+		}
+	}
+}
+
+// runReportSweep generates every scheduled report that is due, across tenants, each
+// inside its own organization's scope (Phase 10). Generation is idempotent per
+// period, so a retried tick never produces a duplicate run.
+func (s *Server) runReportSweep(ctx context.Context) {
+	due, err := s.store.DueReports(ctx, 200)
+	if err != nil {
+		s.logger.ErrorContext(ctx, "scheduler: list due reports failed", "error", err)
+		return
+	}
+	for _, d := range due {
+		if ctx.Err() != nil {
+			return
+		}
+		if _, _, err := s.generateReport(ctx, d.OrgID, d.ActorUserID, d.ID, false, ""); err != nil {
+			s.logger.WarnContext(ctx, "scheduler: report generation failed", "report", d.ID, "error", err)
 		}
 	}
 }

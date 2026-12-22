@@ -112,6 +112,9 @@ func (s *Server) Routes() http.Handler {
 
 	// --- Dashboards (Phase 7) ---
 	mux.HandleFunc("GET /v1/dashboards", s.requirePermission(rbac.PermDashboardsRead, s.handleListDashboards))
+	// Dashboards advanced (Phase 10): generation from a prompt or template.
+	mux.HandleFunc("GET /v1/dashboards/templates", s.requirePermission(rbac.PermDashboardsRead, s.handleDashboardTemplates))
+	mux.HandleFunc("POST /v1/dashboards/generate", s.requirePermission(rbac.PermDashboardsManage, s.handleGenerateDashboard))
 	mux.HandleFunc("GET /v1/dashboards/{id}", s.requirePermission(rbac.PermDashboardsRead, s.handleGetDashboard))
 	mux.HandleFunc("POST /v1/dashboards", s.requirePermission(rbac.PermDashboardsManage, s.handleCreateDashboard))
 	mux.HandleFunc("PATCH /v1/dashboards/{id}", s.requirePermission(rbac.PermDashboardsManage, s.handleUpdateDashboard))
@@ -132,6 +135,24 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /v1/alerts/events/{id}/acknowledge", s.requirePermission(rbac.PermAlertsRead, s.handleAcknowledgeEvent))
 	mux.HandleFunc("GET /v1/summaries/weekly", s.requirePermission(rbac.PermAlertsRead, s.handleGetWeeklySummary))
 	mux.HandleFunc("POST /v1/summaries/weekly", s.requirePermission(rbac.PermAlertsManage, s.handleGenerateWeeklySummary))
+
+	// --- Automated insights & anomaly detection (Phase 9) ---
+	mux.HandleFunc("GET /v1/insights", s.requirePermission(rbac.PermInsightsRead, s.handleListInsights))
+	mux.HandleFunc("POST /v1/insights/scan", s.requirePermission(rbac.PermInsightsManage, s.handleScanInsights))
+	mux.HandleFunc("POST /v1/insights/{id}/status", s.requirePermission(rbac.PermInsightsManage, s.handleSetInsightStatus))
+	mux.HandleFunc("GET /v1/targets", s.requirePermission(rbac.PermInsightsRead, s.handleListTargets))
+	mux.HandleFunc("PUT /v1/metrics/{id}/target", s.requirePermission(rbac.PermInsightsManage, s.handleSetTarget))
+	mux.HandleFunc("DELETE /v1/metrics/{id}/target", s.requirePermission(rbac.PermInsightsManage, s.handleDeleteTarget))
+
+	// --- Reports Center (Phase 10) ---
+	mux.HandleFunc("GET /v1/reports", s.requirePermission(rbac.PermReportsRead, s.handleListReports))
+	mux.HandleFunc("GET /v1/reports/templates", s.requirePermission(rbac.PermReportsRead, s.handleReportTemplates))
+	mux.HandleFunc("GET /v1/reports/runs", s.requirePermission(rbac.PermReportsRead, s.handleListReportRuns))
+	mux.HandleFunc("GET /v1/reports/runs/{id}", s.requirePermission(rbac.PermReportsRead, s.handleGetReportRun))
+	mux.HandleFunc("POST /v1/reports", s.requirePermission(rbac.PermReportsManage, s.handleCreateReport))
+	mux.HandleFunc("PATCH /v1/reports/{id}", s.requirePermission(rbac.PermReportsManage, s.handleUpdateReport))
+	mux.HandleFunc("DELETE /v1/reports/{id}", s.requirePermission(rbac.PermReportsManage, s.handleDeleteReport))
+	mux.HandleFunc("POST /v1/reports/{id}/run", s.requirePermission(rbac.PermReportsManage, s.handleRunReport))
 
 	// authenticate runs on every request to populate the caller context; it
 	// never blocks (requireAuth / requirePermission do the gating).

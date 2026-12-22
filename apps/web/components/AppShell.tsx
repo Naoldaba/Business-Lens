@@ -15,14 +15,23 @@ export default async function AppShell({
   me: Me;
   children: React.ReactNode;
 }) {
-  // Open-breach count for the sidebar Alerts badge (Phase 8). Best-effort: a
-  // missing permission or an unreachable API simply shows no badge.
+  // Open-breach count for the sidebar Alerts badge (Phase 8) and open-insight
+  // count for the Insights badge (Phase 9). Best-effort: a missing permission or
+  // an unreachable API simply shows no badge.
   let alertCount = 0;
+  let insightCount = 0;
   try {
-    const res = await serverFetch("/v1/alerts/events?limit=1");
-    if (res.status === 200) {
-      const data = (await res.json()) as { unacknowledged?: number };
+    const [ares, ires] = await Promise.all([
+      serverFetch("/v1/alerts/events?limit=1"),
+      serverFetch("/v1/insights?status=open&limit=1"),
+    ]);
+    if (ares.status === 200) {
+      const data = (await ares.json()) as { unacknowledged?: number };
       alertCount = data.unacknowledged ?? 0;
+    }
+    if (ires.status === 200) {
+      const data = (await ires.json()) as { open?: number };
+      insightCount = data.open ?? 0;
     }
   } catch {
     // ignore
@@ -30,7 +39,7 @@ export default async function AppShell({
 
   return (
     <div className="shell">
-      <Sidebar me={me} alertCount={alertCount} />
+      <Sidebar me={me} alertCount={alertCount} insightCount={insightCount} />
       <div className="content">
         <div className="topbar">
           {/* Governed data posture — echoes the read-only source pill in the

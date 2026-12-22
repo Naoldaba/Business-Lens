@@ -372,6 +372,135 @@ export interface WeeklySummary {
   created_at: string;
 }
 
+// --- Automated insights & anomaly detection (Phase 9) -------------------
+
+export type InsightKind =
+  | "spike"
+  | "drop"
+  | "outlier"
+  | "trend_up"
+  | "trend_down"
+  | "vs_target"
+  | "vs_prior"
+  | "correlation"
+  | "seasonality";
+export type InsightSeverity = "info" | "warning" | "critical";
+export type InsightStatus = "open" | "dismissed" | "confirmed";
+
+export interface Insight {
+  id: string;
+  metric_id?: string;
+  metric_key?: string;
+  metric_name?: string;
+  kind: InsightKind;
+  severity: InsightSeverity;
+  headline: string;
+  detail: string;
+  is_hypothesis: boolean;
+  status: InsightStatus;
+  payload?: {
+    value?: number;
+    baseline?: number;
+    delta_pct?: number;
+    score?: number;
+    grain?: string;
+    related_metric_key?: string;
+    method_version?: string;
+  };
+  period_key?: string;
+  detected_at: string;
+  reviewed_by_name?: string;
+  reviewed_at?: string;
+}
+
+export interface MetricTarget {
+  id: string;
+  metric_id: string;
+  metric_key?: string;
+  metric_name?: string;
+  target_value: number;
+  comparison: "gte" | "lte";
+  note?: string;
+  created_by_name?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+// --- Reports Center (Phase 10) ------------------------------------------
+
+export type ReportType = "executive" | "department" | "operational" | "custom";
+export type ReportCadence = "manual" | "daily" | "weekly" | "monthly";
+export type ReportSectionType = "heading" | "metric" | "summary" | "insights";
+
+export interface ReportSection {
+  type: ReportSectionType;
+  title: string;
+  metric_id?: string;
+  time_grain?: "day" | "week" | "month" | "quarter" | "year";
+  group_by?: string[];
+  chart_type?: "bar" | "line" | "table" | "kpi";
+}
+
+export interface Report {
+  id: string;
+  name: string;
+  description: string;
+  report_type: ReportType;
+  cadence: ReportCadence;
+  sections: ReportSection[];
+  recipients: string[];
+  enabled: boolean;
+  last_run_at?: string;
+  next_run_at?: string;
+  created_by_name?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ReportTemplate {
+  id: string;
+  name: string;
+  description: string;
+  report_type: ReportType;
+  cadence: ReportCadence;
+  sections: ReportSection[];
+}
+
+// A resolved section inside a generated report run.
+export interface ReportRunSection {
+  type: ReportSectionType;
+  title: string;
+  error?: string;
+  data?: AnalystResult | TileSummaryData | { insights: Insight[] };
+}
+
+export interface ReportRunContent {
+  period_label?: string;
+  generated_at?: string;
+  report_type?: string;
+  sections?: ReportRunSection[];
+}
+
+export interface ReportRun {
+  id: string;
+  report_id: string;
+  report_name?: string;
+  period_start?: string;
+  period_end?: string;
+  period_key: string;
+  title: string;
+  content?: ReportRunContent;
+  status: "generated" | "delivered" | "failed";
+  created_at: string;
+}
+
+export interface DashboardTemplate {
+  id: string;
+  name: string;
+  description: string;
+  keywords: string[];
+}
+
 /** serverFetch calls the API from a server component, forwarding the session. */
 export async function serverFetch(
   path: string,

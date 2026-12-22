@@ -76,13 +76,17 @@ func (s *Server) handleListAlerts(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"alerts": alerts})
 }
 
+var validSeverities = map[string]bool{"info": true, "warning": true, "critical": true}
+
 type alertRequest struct {
-	MetricID   string   `json:"metric_id"`
-	Name       string   `json:"name"`
-	Comparison string   `json:"comparison"`
-	Threshold  float64  `json:"threshold"`
-	Cadence    string   `json:"cadence"`
-	Recipients []string `json:"recipients"`
+	MetricID    string   `json:"metric_id"`
+	Name        string   `json:"name"`
+	Kind        string   `json:"kind"`         // threshold (default) | anomaly
+	MinSeverity string   `json:"min_severity"` // anomaly kind: info|warning|critical
+	Comparison  string   `json:"comparison"`
+	Threshold   float64  `json:"threshold"`
+	Cadence     string   `json:"cadence"`
+	Recipients  []string `json:"recipients"`
 }
 
 func (s *Server) handleCreateAlert(w http.ResponseWriter, r *http.Request) {
@@ -97,7 +101,22 @@ func (s *Server) handleCreateAlert(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_request", "metric_id is required")
 		return
 	}
-	if !validComparisons[req.Comparison] {
+	if req.Kind != "anomaly" {
+		req.Kind = "threshold"
+	}
+	if req.Kind == "anomaly" {
+		// An anomaly alert fires from the insight engine on a detected signal, so a
+		// threshold/comparison is not meaningful — default them for the NOT NULL
+		// columns and validate the severity gate instead.
+		if req.MinSeverity == "" {
+			req.MinSeverity = "warning"
+		}
+		if !validSeverities[req.MinSeverity] {
+			writeError(w, http.StatusBadRequest, "invalid_request", "min_severity must be info, warning, or critical")
+			return
+		}
+		req.Comparison = "gt"
+	} else if !validComparisons[req.Comparison] {
 		writeError(w, http.StatusBadRequest, "invalid_request", "comparison must be one of gt, gte, lt, lte, eq, neq")
 		return
 	}
@@ -119,7 +138,11 @@ func (s *Server) handleCreateAlert(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Name == "" {
-		req.Name = fmt.Sprintf("%s %s %g", metric.DisplayName, comparisonLabel(req.Comparison), req.Threshold)
+		if req.Kind == "anomaly" {
+			req.Name = fmt.Sprintf("%s anomalies (%s+)", metric.DisplayName, req.MinSeverity)
+		} else {
+			req.Name = fmt.Sprintf("%s %s %g", metric.DisplayName, comparisonLabel(req.Comparison), req.Threshold)
+		}
 	}
 
 	alert, err := s.store.CreateAlert(r.Context(), store.CreateAlertInput{
@@ -127,6 +150,8 @@ func (s *Server) handleCreateAlert(w http.ResponseWriter, r *http.Request) {
 		ActorUserID:   caller.User.ID,
 		MetricID:      req.MetricID,
 		Name:          req.Name,
+		Kind:          req.Kind,
+		MinSeverity:   req.MinSeverity,
 		Comparison:    req.Comparison,
 		Threshold:     req.Threshold,
 		Cadence:       req.Cadence,
