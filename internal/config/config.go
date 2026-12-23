@@ -63,6 +63,18 @@ type Config struct {
 	// clearly-insecure dev key so the stack runs locally; production requires a
 	// real key (Load returns an error if it is missing or malformed).
 	DataEncryptionKey []byte
+
+	// Object storage (S3-compatible; see internal/objectstore). Provider-agnostic:
+	// the same settings reach AWS S3, MinIO, Cloudflare R2, GCS, or Backblaze B2.
+	// When endpoint/bucket/keys are unset the store is disabled and the app runs
+	// without object storage. PathStyle must be true for MinIO/R2 and false for
+	// AWS virtual-hosted buckets.
+	S3Endpoint  string
+	S3Region    string
+	S3AccessKey string
+	S3SecretKey string
+	S3Bucket    string
+	S3PathStyle bool
 }
 
 // Load reads configuration from a .env file (if present) and the environment,
@@ -100,6 +112,14 @@ func Load() (Config, error) {
 		InvitationTTL:     time.Duration(inviteHours) * time.Hour,
 		SchedulerEnabled:  envBool("SCHEDULER_ENABLED", true),
 		SchedulerInterval: time.Duration(schedSecs) * time.Second,
+		S3Endpoint:        env("S3_ENDPOINT", ""),
+		S3Region:          env("S3_REGION", "us-east-1"),
+		S3AccessKey:       env("S3_ACCESS_KEY", ""),
+		S3SecretKey:       env("S3_SECRET_KEY", ""),
+		S3Bucket:          env("S3_BUCKET", ""),
+		// Default to path-style: correct for the dev MinIO and for R2; AWS
+		// virtual-hosted deployments set S3_PATH_STYLE=false.
+		S3PathStyle: envBool("S3_PATH_STYLE", true),
 	}
 
 	key, err := loadEncryptionKey(cfg.IsProduction())

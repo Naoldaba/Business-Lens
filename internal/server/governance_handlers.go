@@ -17,6 +17,19 @@ import (
 // configuration and history, the org governance policy, and column sensitivity
 // classification.
 
+// --- Object storage status -----------------------------------------------
+
+// handleStorageStatus reports the configured object-storage provider and whether
+// it is enabled. The layer is provider-agnostic (S3-compatible: AWS S3, MinIO,
+// R2, GCS, B2); an unset endpoint/bucket yields a disabled store and the app runs
+// without one. Read-only; useful for admin/health visibility.
+func (s *Server) handleStorageStatus(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{
+		"provider": s.objects.Provider(),
+		"enabled":  s.objects.Enabled(),
+	})
+}
+
 // --- Connector catalog ---------------------------------------------------
 
 // handleListConnectors returns the supported connector types, annotated with

@@ -10,6 +10,7 @@ import (
 
 	"github.com/business-lens/business-lens/internal/aiclient"
 	"github.com/business-lens/business-lens/internal/config"
+	"github.com/business-lens/business-lens/internal/objectstore"
 	"github.com/business-lens/business-lens/internal/rbac"
 	"github.com/business-lens/business-lens/internal/secrets"
 	"github.com/business-lens/business-lens/internal/store"
@@ -21,11 +22,12 @@ const sessionCookieName = "bl_session"
 
 // Server holds the dependencies shared by all handlers.
 type Server struct {
-	store  *store.Store
-	logger *slog.Logger
-	cfg    config.Config
-	cipher *secrets.Cipher
-	ai     aiclient.Generator
+	store   *store.Store
+	logger  *slog.Logger
+	cfg     config.Config
+	cipher  *secrets.Cipher
+	ai      aiclient.Generator
+	objects objectstore.Store
 }
 
 // New builds a Server. A failure to construct the credential cipher is logged
@@ -38,7 +40,18 @@ func New(st *store.Store, logger *slog.Logger, cfg config.Config, ai aiclient.Ge
 	if err != nil {
 		logger.Error("credential encryption disabled: invalid DATA_ENCRYPTION_KEY", "error", err)
 	}
-	return &Server{store: st, logger: logger, cfg: cfg, cipher: cipher, ai: ai}
+	// Object storage is provider-agnostic (S3-compatible) and optional: an unset
+	// endpoint/bucket yields a disabled store, so the app runs without one.
+	objects, err := objectstore.New(objectstore.Config{
+		Endpoint: cfg.S3Endpoint, Region: cfg.S3Region, AccessKey: cfg.S3AccessKey,
+		SecretKey: cfg.S3SecretKey, Bucket: cfg.S3Bucket, PathStyle: cfg.S3PathStyle,
+	})
+	if err != nil {
+		logger.Error("object storage disabled: invalid S3 configuration", "error", err)
+		objects, _ = objectstore.New(objectstore.Config{})
+	}
+	logger.Info("object storage", "provider", objects.Provider(), "enabled", objects.Enabled())
+	return &Server{store: st, logger: logger, cfg: cfg, cipher: cipher, ai: ai, objects: objects}
 }
 
 // Routes returns the HTTP handler for the API, with authentication applied to
@@ -197,6 +210,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /v1/connectors", s.requirePermission(rbac.PermSourcesRead, s.handleListConnectors))
 	mux.HandleFunc("GET /v1/sources/{id}/syncs", s.requirePermission(rbac.PermSourcesRead, s.handleListSourceSyncs))
 	mux.HandleFunc("PATCH /v1/sources/{id}/sync-schedule", s.requirePermission(rbac.PermSourcesManage, s.handleUpdateSyncSchedule))
+	mux.HandleFunc("GET /v1/storage/status", s.requirePermission(rbac.PermGovernanceRead, s.handleStorageStatus))
 	mux.HandleFunc("GET /v1/governance", s.requirePermission(rbac.PermGovernanceRead, s.handleGetGovernance))
 	mux.HandleFunc("PUT /v1/governance", s.requirePermission(rbac.PermGovernanceManage, s.handleUpdateGovernance))
 	mux.HandleFunc("GET /v1/governance/sensitive-columns", s.requirePermission(rbac.PermGovernanceRead, s.handleListSensitiveColumns))
