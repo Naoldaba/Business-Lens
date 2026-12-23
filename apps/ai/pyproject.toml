@@ -8,6 +8,7 @@ dependencies = [
     "pydantic-settings>=2.5",
     "anthropic>=0.40",
     "google-genai>=0.3",
+    "openai>=1.0",
     # gRPC is the interservice transport (the Go backend calls this service).
     "grpcio>=1.67",
     "grpcio-health-checking>=1.67",
@@ -46,9 +47,9 @@ strict = true
 exclude = '(^|[\\/])app[\\/]pb[\\/]'
 
 [[tool.mypy.overrides]]
-# Generated stubs, the grpc runtime, and the Google GenAI SDK namespace package
+# Generated stubs, the grpc runtime, and the vendor LLM SDK namespace packages
 # are not strictly typed for our purposes.
-module = ["app.pb.*", "grpc.*", "grpc_health.*", "google.genai.*", "google.*"]
+module = ["app.pb.*", "grpc.*", "grpc_health.*", "google.genai.*", "google.*", "openai.*"]
 ignore_missing_imports = true
 ignore_errors = true
 follow_imports = "skip"
