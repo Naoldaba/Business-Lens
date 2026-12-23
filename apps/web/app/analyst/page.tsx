@@ -10,7 +10,7 @@ import AnalystClient, { type AnalystInitial } from "@/components/AnalystClient";
 export default async function AnalystPage({
   searchParams,
 }: {
-  searchParams: Promise<{ analysis?: string; conversation?: string }>;
+  searchParams: Promise<{ analysis?: string; conversation?: string; q?: string }>;
 }) {
   const res = await serverFetch("/v1/sources");
   const sources: DataSource[] = res.status === 200 ? ((await res.json()).sources ?? []) : [];
@@ -18,7 +18,11 @@ export default async function AnalystPage({
   const queryable = sources.filter((s) => s.status === "connected");
 
   const sp = await searchParams;
-  const initial = await loadInitial(sp, queryable);
+  let initial = await loadInitial(sp, queryable);
+  // A free-text question from the global top-bar "ask" box prefills the composer.
+  if (!initial && sp.q) {
+    initial = { question: sp.q };
+  }
 
   return <AnalystClient sources={queryable} initial={initial} />;
 }

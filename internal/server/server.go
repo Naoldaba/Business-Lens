@@ -71,6 +71,13 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /v1/auth/switch-org", s.requireAuth(s.handleSwitchOrg))
 	mux.HandleFunc("GET /v1/roles", s.requireAuth(s.handleListRoles))
 
+	// --- Profile management (own account) ---
+	mux.HandleFunc("PATCH /v1/me", s.requireAuth(s.handleUpdateProfile))
+	mux.HandleFunc("POST /v1/me/password", s.requireAuth(s.handleChangePassword))
+	mux.HandleFunc("POST /v1/me/avatar", s.requireAuth(s.handleUploadAvatar))
+	mux.HandleFunc("GET /v1/me/avatar", s.requireAuth(s.handleGetAvatar))
+	mux.HandleFunc("DELETE /v1/me/avatar", s.requireAuth(s.handleDeleteAvatar))
+
 	// --- Organization settings ---
 	mux.HandleFunc("GET /v1/orgs/current", s.requirePermission(rbac.PermOrgRead, s.handleGetOrg))
 	mux.HandleFunc("PATCH /v1/orgs/current", s.requirePermission(rbac.PermOrgManage, s.handleUpdateOrg))
@@ -211,6 +218,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /v1/sources/{id}/syncs", s.requirePermission(rbac.PermSourcesRead, s.handleListSourceSyncs))
 	mux.HandleFunc("PATCH /v1/sources/{id}/sync-schedule", s.requirePermission(rbac.PermSourcesManage, s.handleUpdateSyncSchedule))
 	mux.HandleFunc("GET /v1/storage/status", s.requirePermission(rbac.PermGovernanceRead, s.handleStorageStatus))
+	mux.HandleFunc("GET /v1/governance/models", s.requirePermission(rbac.PermGovernanceRead, s.handleAvailableModels))
 	mux.HandleFunc("GET /v1/governance", s.requirePermission(rbac.PermGovernanceRead, s.handleGetGovernance))
 	mux.HandleFunc("PUT /v1/governance", s.requirePermission(rbac.PermGovernanceManage, s.handleUpdateGovernance))
 	mux.HandleFunc("GET /v1/governance/sensitive-columns", s.requirePermission(rbac.PermGovernanceRead, s.handleListSensitiveColumns))

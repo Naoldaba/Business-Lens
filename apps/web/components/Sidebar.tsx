@@ -40,10 +40,12 @@ const governance: NavItem[] = [
   { label: "Organization", href: "/admin/settings", icon: "org" },
 ];
 
-function initials(me: Me): string {
-  const base = me.user.name?.trim() || me.user.email;
-  const parts = base.split(/[\s@._-]+/).filter(Boolean);
-  return (parts[0]?.[0] ?? "?").concat(parts[1]?.[0] ?? "").toUpperCase();
+function ChevronLeft() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="m15 18-6-6 6-6" />
+    </svg>
+  );
 }
 
 function NavRow({ item, pathname }: { item: NavItem; pathname: string }) {
@@ -57,14 +59,14 @@ function NavRow({ item, pathname }: { item: NavItem; pathname: string }) {
   );
   if (!item.href) {
     return (
-      <span className="nav-item disabled" aria-disabled="true">
+      <span className="nav-item disabled" aria-disabled="true" title={item.label}>
         {content}
       </span>
     );
   }
   const active = pathname === item.href || pathname.startsWith(item.href + "/");
   return (
-    <Link href={item.href} className={`nav-item${active ? " active" : ""}`}>
+    <Link href={item.href} className={`nav-item${active ? " active" : ""}`} title={item.label}>
       {content}
     </Link>
   );
@@ -76,12 +78,14 @@ export default function Sidebar({
   insightCount = 0,
   agentCount = 0,
   actionCount = 0,
+  onToggle,
 }: {
   me: Me;
   alertCount?: number;
   insightCount?: number;
   agentCount?: number;
   actionCount?: number;
+  onToggle?: () => void;
 }) {
   const pathname = usePathname();
   const workspaceNav = workspace.map((item) => {
@@ -95,43 +99,47 @@ export default function Sidebar({
   );
   return (
     <aside className="sidebar">
-      <Link href="/admin" className="brand" style={{ textDecoration: "none", color: "inherit" }}>
-        <Image src="/logo.png" alt="Business Lens" width={34} height={34} />
-        <span>
-          <span className="brand-name" style={{ display: "block" }}>
-            Business Lens
+      <div className="sidebar-head">
+        <Link href="/admin" className="brand" style={{ textDecoration: "none", color: "inherit" }}>
+          <Image src="/logo.png" alt="Business Lens" width={34} height={34} />
+          <span>
+            <span className="brand-name" style={{ display: "block" }}>
+              Business Lens
+            </span>
+            <span className="brand-org">{me.active_organization?.name ?? "No organization"}</span>
           </span>
-          <span className="brand-org">{me.active_organization?.name ?? "No organization"}</span>
-        </span>
-      </Link>
+        </Link>
+        <button
+          type="button"
+          className="sidebar-toggle"
+          onClick={onToggle}
+          aria-label="Collapse sidebar"
+          title="Collapse sidebar"
+        >
+          <ChevronLeft />
+        </button>
+      </div>
 
-      <div className="nav-section">Workspace</div>
-      <nav className="nav">
-        {workspaceNav.map((item) => (
-          <NavRow key={item.label} item={item} pathname={pathname} />
-        ))}
-      </nav>
+      <div className="sidebar-scroll">
+        <div className="nav-section">Workspace</div>
+        <nav className="nav">
+          {workspaceNav.map((item) => (
+            <NavRow key={item.label} item={item} pathname={pathname} />
+          ))}
+        </nav>
 
-      <div className="nav-section">Governance</div>
-      <nav className="nav">
-        {governanceNav.map((item) => (
-          <NavRow key={item.label} item={item} pathname={pathname} />
-        ))}
-      </nav>
+        <div className="nav-section">Governance</div>
+        <nav className="nav">
+          {governanceNav.map((item) => (
+            <NavRow key={item.label} item={item} pathname={pathname} />
+          ))}
+        </nav>
+      </div>
 
       <div className="sidebar-footer">
         <span className="badge badge-green">
           <span className="dot" /> Read-only enforced
         </span>
-        <div className="user-chip">
-          <span className="avatar">{initials(me)}</span>
-          <span style={{ flex: 1, minWidth: 0 }}>
-            <span className="u-name" style={{ display: "block" }}>
-              {me.user.name || me.user.email}
-            </span>
-            <span className="u-role">{me.role ?? "member"}</span>
-          </span>
-        </div>
         <SignOutButton />
       </div>
     </aside>

@@ -1,4 +1,4 @@
-import Sidebar from "@/components/Sidebar";
+import ShellFrame from "@/components/ShellFrame";
 import { serverFetch, type Me } from "@/lib/api";
 
 /**
@@ -50,25 +50,14 @@ export default async function AppShell({
   }
 
   return (
-    <div className="shell">
-      <Sidebar
-        me={me}
-        alertCount={alertCount}
-        insightCount={insightCount}
-        agentCount={agentCount}
-        actionCount={actionCount}
-      />
-      <div className="content">
-        <div className="topbar">
-          {/* Governed data posture — echoes the read-only source pill in the
-              Figma mockups. */}
-          <span className="badge badge-green">
-            <span className="dot" />
-            {me.active_organization?.slug ?? "no-org"}
-          </span>
-        </div>
-        {children}
-      </div>
-    </div>
+    <ShellFrame
+      me={me}
+      alertCount={alertCount}
+      insightCount={insightCount}
+      agentCount={agentCount}
+      actionCount={actionCount}
+    >
+      {children}
+    </ShellFrame>
   );
 }

@@ -124,13 +124,22 @@ type Organization struct {
 
 // User is a global identity that may belong to several organizations.
 type User struct {
-	ID           string    `json:"id"`
-	Email        string    `json:"email"`
-	Name         string    `json:"name"`
-	PasswordHash string    `json:"-"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	ID                string     `json:"id"`
+	Email             string     `json:"email"`
+	Name              string     `json:"name"`
+	JobTitle          string     `json:"job_title"`
+	Timezone          string     `json:"timezone"`
+	PasswordHash      string     `json:"-"`
+	AvatarKey         string     `json:"-"` // object-store key, when stored there
+	AvatarContentType string     `json:"-"`
+	AvatarUpdatedAt   *time.Time `json:"-"`
+	PasswordChangedAt time.Time  `json:"password_changed_at"`
+	CreatedAt         time.Time  `json:"created_at"`
+	UpdatedAt         time.Time  `json:"updated_at"`
 }
+
+// HasAvatar reports whether the user has an avatar stored (object store or DB).
+func (u User) HasAvatar() bool { return u.AvatarKey != "" || u.AvatarContentType != "" }
 
 // Membership ties a user to an organization with a role.
 type Membership struct {

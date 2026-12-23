@@ -29,7 +29,15 @@ export interface OrgSummary {
 }
 
 export interface Me {
-  user: { id: string; email: string; name: string };
+  user: {
+    id: string;
+    email: string;
+    name: string;
+    job_title: string;
+    timezone: string;
+    avatar_url: string;
+    password_changed_at: string;
+  };
   active_organization: OrgSummary | null;
   role?: Role;
   permissions: string[];
@@ -811,6 +819,21 @@ export interface GovernanceSettings {
   approved_models: string[];
   updated_by_name?: string;
   updated_at: string;
+}
+
+// LLM model catalog, derived from the providers configured in .env. The
+// governance "approved models" allow-list is chosen from this rather than typed.
+export interface LLMProviderInfo {
+  id: string;
+  label: string;
+  configured: boolean;
+  active: boolean;
+  models: string[];
+}
+export interface LLMCatalog {
+  active_provider: string;
+  active_model: string;
+  providers: LLMProviderInfo[];
 }
 
 export type Sensitivity = "none" | "pii" | "sensitive" | "restricted";

@@ -18,6 +18,7 @@ export interface AnalystInitial {
   conversationId?: string;
   turns?: AnalystResult[];
   label?: string;
+  question?: string;
 }
 
 export default function AnalystClient({
@@ -28,7 +29,7 @@ export default function AnalystClient({
   initial?: AnalystInitial;
 }) {
   const [sourceId, setSourceId] = useState(initial?.sourceId ?? sources[0]?.id ?? "");
-  const [question, setQuestion] = useState("");
+  const [question, setQuestion] = useState(initial?.question ?? "");
   const [turns, setTurns] = useState<AnalystResult[]>(initial?.turns ?? []);
   const [conversationId, setConversationId] = useState<string>(initial?.conversationId ?? "");
   const [loading, setLoading] = useState(false);

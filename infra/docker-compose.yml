@@ -101,6 +101,15 @@ services:
       # Build context is the repo root so the whole Go module is available.
       context: ..
       dockerfile: apps/api/Dockerfile
+    # Load the repo-root .env so the API can read the LLM provider configuration
+    # (LLM_PROVIDER/LLM_MODEL and the provider API keys) for presence detection —
+    # it surfaces the governance "approved models" allow-list from the providers
+    # actually configured. The keys are read only to tell which providers exist;
+    # the Go plane never calls the LLM. The explicit `environment:` below wins over
+    # anything with the same name here.
+    env_file:
+      - path: ../.env
+        required: false
     environment:
       API_HOST: 0.0.0.0
       API_PORT: "8080"

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import PageHeader from "@/components/PageHeader";
 import { api } from "@/lib/client";
 import type {
@@ -9,6 +9,7 @@ import type {
   SensitiveColumn,
   Sensitivity,
   ColumnMasking,
+  LLMCatalog,
 } from "@/lib/api";
 
 const SENS_LABEL: Record<Sensitivity, string> = {
@@ -45,8 +46,22 @@ export default function GovernanceClient({
   const [columns, setColumns] = useState(initialColumns);
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [catalog, setCatalog] = useState<LLMCatalog | null>(null);
+
+  // Load the models offered by the LLM providers configured in .env, so the
+  // approved-models allow-list is a selection rather than free-text entry.
+  useEffect(() => {
+    let alive = true;
+    api<LLMCatalog>("/v1/governance/models").then((r) => {
+      if (alive && r.ok && r.data) setCatalog(r.data);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const approved = useMemo(() => new Set(gov.approved_source_kinds), [gov.approved_source_kinds]);
+  const approvedModels = useMemo(() => new Set(gov.approved_models), [gov.approved_models]);
 
   function toggleKind(kind: string) {
     setGov((g) => {
@@ -56,6 +71,25 @@ export default function GovernanceClient({
       return { ...g, approved_source_kinds: Array.from(set) };
     });
   }
+
+  function toggleModel(model: string) {
+    setGov((g) => {
+      const set = new Set(g.approved_models);
+      if (set.has(model)) set.delete(model);
+      else set.add(model);
+      return { ...g, approved_models: Array.from(set) };
+    });
+  }
+
+  // Models already approved that no longer belong to any configured provider —
+  // kept visible so they are preserved (or can be removed), never silently lost.
+  const extraModels = useMemo(() => {
+    if (!catalog) return [] as string[];
+    const known = new Set(catalog.providers.flatMap((p) => p.models));
+    return gov.approved_models.filter((m) => !known.has(m));
+  }, [catalog, gov.approved_models]);
+
+  const configuredProviders = catalog?.providers.filter((p) => p.configured) ?? [];
 
   async function save() {
     setSaving(true);
@@ -137,22 +171,75 @@ export default function GovernanceClient({
               <option value="off">Withheld</option>
             </select>
           </label>
-          <label>
-            Approved models (comma-separated)
-            <input
-              className="input"
-              value={gov.approved_models.join(", ")}
-              disabled={!canManage}
-              onChange={(e) =>
-                setGov({
-                  ...gov,
-                  approved_models: e.target.value.split(",").map((s) => s.trim()).filter(Boolean),
-                })
-              }
-              placeholder="claude-opus-5-5, claude-sonnet-5-5"
-            />
-          </label>
         </div>
+
+        <div className="section-h" style={{ fontSize: 13, marginTop: 18 }}>Approved models</div>
+        <p className="muted" style={{ fontSize: 11, margin: "0 0 10px" }}>
+          Models offered by the LLM providers configured in <code>.env</code>. Approve the ones
+          analysts and agents may use.
+        </p>
+        {!catalog ? (
+          <p className="muted" style={{ fontSize: 12 }}>Loading models…</p>
+        ) : configuredProviders.length === 0 && extraModels.length === 0 ? (
+          <p className="muted" style={{ fontSize: 12 }}>
+            No LLM providers are configured in <code>.env</code>. Set a provider API key
+            (<code>ANTHROPIC_API_KEY</code>, <code>GEMINI_API_KEY</code>, or <code>OPENAI_API_KEY</code>)
+            to choose approved models.
+          </p>
+        ) : (
+          <div className="model-groups">
+            {configuredProviders.map((p) => (
+              <div key={p.id} className="model-group">
+                <div className="model-group-head">
+                  <span>{p.label}</span>
+                  {p.active && (
+                    <span className="badge badge-green">
+                      <span className="dot" /> active
+                    </span>
+                  )}
+                </div>
+                <div className="connector-grid">
+                  {p.models.map((m) => (
+                    <label key={m} className="chk-row" style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                      <input
+                        type="checkbox"
+                        checked={approvedModels.has(m)}
+                        disabled={!canManage}
+                        onChange={() => toggleModel(m)}
+                      />
+                      <span className="mono" style={{ fontSize: 12 }}>{m}</span>
+                      {m === catalog.active_model && (
+                        <span className="muted" style={{ fontSize: 11 }}>default</span>
+                      )}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            ))}
+            {extraModels.length > 0 && (
+              <div className="model-group">
+                <div className="model-group-head">
+                  <span>Other</span>
+                  <span className="muted" style={{ fontSize: 11 }}>no configured provider</span>
+                </div>
+                <div className="connector-grid">
+                  {extraModels.map((m) => (
+                    <label key={m} className="chk-row" style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                      <input
+                        type="checkbox"
+                        checked
+                        disabled={!canManage}
+                        onChange={() => toggleModel(m)}
+                      />
+                      <span className="mono" style={{ fontSize: 12 }}>{m}</span>
+                      <span className="muted" style={{ fontSize: 11 }}>unavailable</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="section-h" style={{ fontSize: 13, marginTop: 18 }}>Approved source kinds</div>
         <div className="connector-grid">

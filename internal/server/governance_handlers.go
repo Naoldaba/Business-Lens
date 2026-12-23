@@ -52,6 +52,17 @@ func (s *Server) handleListConnectors(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"connectors": out})
 }
 
+// --- LLM model catalog ---------------------------------------------------
+
+// handleAvailableModels returns the LLM models selectable for the governance
+// "approved models" allow-list, grouped by provider and limited to providers
+// actually configured in .env (an API key is present). This replaces free-text
+// entry so an admin can only approve models reachable through a configured
+// provider (spec §9, provider-agnostic). Read-only.
+func (s *Server) handleAvailableModels(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, s.cfg.LLMCatalog())
+}
+
 // --- Governance policy ---------------------------------------------------
 
 func (s *Server) handleGetGovernance(w http.ResponseWriter, r *http.Request) {

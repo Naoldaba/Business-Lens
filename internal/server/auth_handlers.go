@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/business-lens/business-lens/internal/auth"
 	"github.com/business-lens/business-lens/internal/id"
@@ -22,9 +23,13 @@ var (
 // --- Response shapes -----------------------------------------------------
 
 type userDTO struct {
-	ID    string `json:"id"`
-	Email string `json:"email"`
-	Name  string `json:"name"`
+	ID                string    `json:"id"`
+	Email             string    `json:"email"`
+	Name              string    `json:"name"`
+	JobTitle          string    `json:"job_title"`
+	Timezone          string    `json:"timezone"`
+	AvatarURL         string    `json:"avatar_url"`
+	PasswordChangedAt time.Time `json:"password_changed_at"`
 }
 
 type orgDTO struct {
@@ -48,8 +53,21 @@ type orgMembershipDTO struct {
 
 // buildMe assembles the /v1/me payload for a caller.
 func (s *Server) buildMe(ctx context.Context, caller *store.SessionContext) (meResponse, error) {
+	// The session context carries only the core identity; load the full profile
+	// (job title, timezone, avatar, password age) for the /me payload.
+	user := caller.User
+	if full, err := s.store.UserByID(ctx, caller.User.ID); err == nil {
+		user = full
+	} else if !errors.Is(err, store.ErrNotFound) {
+		return meResponse{}, err
+	}
 	resp := meResponse{
-		User:        userDTO{ID: caller.User.ID, Email: caller.User.Email, Name: caller.User.Name},
+		User: userDTO{
+			ID: user.ID, Email: user.Email, Name: user.Name,
+			JobTitle: user.JobTitle, Timezone: user.Timezone,
+			AvatarURL:         userAvatarURL(user),
+			PasswordChangedAt: user.PasswordChangedAt,
+		},
 		Permissions: []rbac.Permission{},
 	}
 	if caller.Membership != nil {

@@ -75,6 +75,18 @@ type Config struct {
 	S3SecretKey string
 	S3Bucket    string
 	S3PathStyle bool
+
+	// LLM provider configuration (spec §9, provider-agnostic). The Python AI
+	// service owns the provider clients; the Go backend reads the same .env only
+	// to know which providers are configured (an API key is present) and which
+	// model is active, so the governance model allow-list can be drawn from the
+	// providers actually configured rather than typed by hand. The keys are read
+	// for presence detection only — the Go plane never calls the LLM directly.
+	LLMProvider     string // anthropic | google | openai
+	LLMModel        string // the active model id
+	AnthropicAPIKey string
+	GeminiAPIKey    string
+	OpenAIAPIKey    string
 }
 
 // Load reads configuration from a .env file (if present) and the environment,
@@ -119,7 +131,12 @@ func Load() (Config, error) {
 		S3Bucket:          env("S3_BUCKET", ""),
 		// Default to path-style: correct for the dev MinIO and for R2; AWS
 		// virtual-hosted deployments set S3_PATH_STYLE=false.
-		S3PathStyle: envBool("S3_PATH_STYLE", true),
+		S3PathStyle:     envBool("S3_PATH_STYLE", true),
+		LLMProvider:     env("LLM_PROVIDER", "anthropic"),
+		LLMModel:        env("LLM_MODEL", ""),
+		AnthropicAPIKey: env("ANTHROPIC_API_KEY", ""),
+		GeminiAPIKey:    env("GEMINI_API_KEY", ""),
+		OpenAIAPIKey:    env("OPENAI_API_KEY", ""),
 	}
 
 	key, err := loadEncryptionKey(cfg.IsProduction())
