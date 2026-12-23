@@ -52,38 +52,73 @@ Go 1.22+, Python 3.11+ with [uv](https://docs.astral.sh/uv/), Node 22+, Docker.
 
 ### 1. Configure
 ```bash
-cp .env.example .env            # fill in values; leave ANTHROPIC_API_KEY blank for stub mode
+cp .env.example .env
+```
+Fill in values. The LLM is **provider-agnostic**: set `LLM_PROVIDER`
+(`anthropic`, `google`/`gemini`, or `openai`), `LLM_MODEL`, and the matching key
+(`ANTHROPIC_API_KEY` / `GEMINI_API_KEY` / `OPENAI_API_KEY`). Leave the key blank
+to run the AI service in **stub mode** — deterministic and fully offline, no
+network or credentials needed. Example for Gemini:
+```bash
+LLM_PROVIDER=google
+LLM_MODEL=gemini-3.8-flash
+GEMINI_API_KEY=your_key
 ```
 
 ### 2. Run the whole stack with Docker
 ```bash
-docker compose -f infra/docker-compose.yml up --build
-# API      -> http://localhost:8080
-# AI       -> grpc://localhost:9090  (container port 9001)
-# Web      -> http://localhost:3000
-# MinIO    -> http://localhost:9000 (S3 API), http://localhost:9001 (console)
+docker compose -f infra/docker-compose.yml up --build \
+  postgres redis migrate api ai web
+# API  -> http://localhost:8080
+# AI   -> grpc://localhost:9090  (container port 9001)
+# Web  -> http://localhost:3000
+```
+`migrate` applies the schema and exits before the API starts, and the `ai`
+service loads the repo-root `.env` directly so your `LLM_PROVIDER` choice is
+honored. The services are listed explicitly to skip the optional **MinIO**
+container — object storage is not required to run the app (see
+[Object storage](#object-storage-optional)).
+
+Load the dev seed once (demo org; `admin@demo.test` / `demo12345`):
+```bash
+# bash / macOS / Linux
+docker compose -f infra/docker-compose.yml exec -T postgres \
+  psql -U business_lens -d business_lens < infra/seed/seed.sql
+```
+```powershell
+# Windows PowerShell — '<' redirection is unsupported, so pipe the file in
+Get-Content infra/seed/seed.sql | docker compose -f infra/docker-compose.yml exec -T postgres psql -U business_lens -d business_lens
 ```
 
-### 3. Or run services individually
+Already built? Start again without rebuilding (`-d` runs detached):
 ```bash
-# AI service (apps/ai) — gRPC server on :9001
+docker compose -f infra/docker-compose.yml up -d postgres redis migrate api ai web
+docker compose -f infra/docker-compose.yml logs -f        # follow logs
+docker compose -f infra/docker-compose.yml down           # stop (DB volume persists)
+```
+
+### 3. Or run the app services natively (live logs per service)
+Keep Postgres, Redis, and the one-shot migration in Docker — they need the DB
+superuser — and run the three app services natively, each in its own terminal
+streaming its own logs. `.env` already points at `localhost` for this.
+```bash
+docker compose -f infra/docker-compose.yml up -d postgres redis migrate   # + seed, as above
+```
+Then, in three terminals:
+```bash
+# 1) AI service (apps/ai) — gRPC on :9001
 cd apps/ai && uv sync && uv run python -m app.server
 
-# Go API (repo root), pointed at the AI service's gRPC endpoint
-AI_GRPC_ADDR=localhost:9001 go run ./apps/api
+# 2) Go API (repo root) — reads .env (localhost DB/Redis, AI at :9001)
+go run ./apps/api
 
-# Frontend (apps/web)
+# 3) Frontend (apps/web)
 cd apps/web && npm install && npm run dev
 ```
-
-When running services individually, apply migrations and (optionally) the dev
-seed first:
-```bash
-DATABASE_URL=postgres://business_lens:change_me_in_dev@localhost:5432/business_lens?sslmode=disable \
-  go run ./cmd/migrate
-psql "$DATABASE_URL" -f infra/seed/seed.sql   # demo org; admin@demo.test / demo12345
-```
-(The Docker stack runs the `migrate` step automatically before the API starts.)
+The Go API connects as the least-privilege `bl_app` role, which is why
+migrations and the seed run through Docker's superuser `migrate` step rather
+than natively. No Node locally? Run the first two natively and keep just the web
+container: `docker compose -f infra/docker-compose.yml up -d web`.
 
 ### 4. Verify the stack
 ```bash

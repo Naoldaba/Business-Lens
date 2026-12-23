@@ -16,7 +16,11 @@ services:
       # Password for the least-privilege app role created by the init script.
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:-app_change_me_in_dev}
     ports:
-      - "5432:5432"
+      # Host 5433 -> container 5432. 5433 avoids clashing with a PostgreSQL
+      # already installed natively on the host (which would otherwise own 5432
+      # and intercept native `go run` connections). Containers still reach this
+      # DB over the Docker network as postgres:5432, unaffected by the host port.
+      - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       # Creates the non-superuser bl_app role on first init (see infra/init).
@@ -53,14 +57,17 @@ services:
     build:
       context: ../apps/ai
       dockerfile: Dockerfile
+    # Load the repo-root .env straight into the container. The path is relative
+    # to THIS compose file, so `docker compose -f infra/docker-compose.yml up`
+    # honors it without an explicit --env-file. (The previous ${VAR} form only
+    # reads a .env sitting next to the compose file, i.e. infra/.env, which does
+    # not exist — so LLM_PROVIDER/LLM_MODEL silently fell back to the defaults.)
+    env_file:
+      - path: ../.env
+        required: false
     environment:
       AI_HOST: 0.0.0.0
       AI_GRPC_PORT: "9001"
-      ENVIRONMENT: ${ENVIRONMENT:-development}
-      LLM_PROVIDER: ${LLM_PROVIDER:-anthropic}
-      LLM_MODEL: ${LLM_MODEL:-claude-opus-4-8}
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     ports:
       # Host 9090 -> container 9001 (host 9001 is taken by the MinIO console).
       - "9090:9001"
