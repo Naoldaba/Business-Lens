@@ -7,14 +7,12 @@ export default function AuthLayout({
   topPrompt,
   topCta,
   topCtaHref,
-  showPill = false,
   footerNote,
   children,
 }: {
   topPrompt: string;
   topCta: string;
   topCtaHref: string;
-  showPill?: boolean;
   footerNote: string;
   children: ReactNode;
 }) {
@@ -38,11 +36,6 @@ export default function AuthLayout({
 
       <div className="auth-body">
         <section className="auth-hero">
-          {showPill && (
-            <span className="badge badge-green hero-pill">
-              <ShieldIcon /> Read-only by default
-            </span>
-          )}
           <h1 className="hero-title">
             Ask <span className="accent-green">plain-language</span> questions.
             Inspect every <span className="accent-orange">SQL row.</span>

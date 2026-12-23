@@ -59,7 +59,6 @@ export default function SignupPage() {
       topPrompt="Already have an organization?"
       topCta="Sign in"
       topCtaHref="/login"
-      showPill
       footerNote="Multi-tenant isolation"
     >
       <div className="panel-eyebrow">

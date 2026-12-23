@@ -101,9 +101,11 @@ export default function LoginPage() {
         </button>
       </form>
 
-      <div className="panel-foot">
-        <span>Need a workspace?</span>
-        <Link href="/signup">Create an organization</Link>
+      <div className="alt-action">
+        <span className="muted">Don&apos;t have a workspace yet?</span>
+        <Link className="btn btn-block" href="/signup">
+          Create an organization
+        </Link>
       </div>
     </AuthLayout>
   );

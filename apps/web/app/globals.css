@@ -785,6 +785,19 @@ table.data tr:last-child td {
   color: var(--text-muted);
 }
 
+/* Secondary "create an organization" action, stacked under the sign-in button. */
+.alt-action {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  text-align: center;
+}
+
 @media (max-width: 860px) {
   .auth-body {
     grid-template-columns: 1fr;
