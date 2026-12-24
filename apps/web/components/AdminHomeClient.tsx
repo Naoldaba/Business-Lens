@@ -96,16 +96,17 @@ export default function AdminHomeClient({ me }: { me: Me }) {
       <div className="card admin-hero">
         <div className="admin-hero-body">
           <div className="hero-eyebrow">
-            <span className="badge badge-amber">PHASE 1 ACTIVE</span>
+            <span className="badge badge-green">
+              <span className="dot" /> Governance
+            </span>
             <span className="mono muted">Tenant ID: {me.active_organization?.slug ?? "—"}</span>
           </div>
           <h1 className="admin-welcome">
             Welcome{me.user.name ? `, ${me.user.name}` : ""}
           </h1>
           <p className="muted admin-welcome-sub">
-            Phase 1 administration: organizations, members, roles, and the
-            append-only audit log. The analyst, dashboards, and data connectivity
-            arrive in later phases.
+            Manage your organization, members, and roles, and review the
+            append-only audit log of every query, export, and privileged action.
           </p>
         </div>
         <Link href="/admin/members" className="btn btn-primary admin-invite">
@@ -147,7 +148,7 @@ export default function AdminHomeClient({ me }: { me: Me }) {
           <div className="kpi-value" style={{ fontSize: 22 }}>
             Enforced
           </div>
-          <div className="kpi-sub">Writes require approval (later phases)</div>
+          <div className="kpi-sub">Writes require explicit approval</div>
         </div>
       </div>
 

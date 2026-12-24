@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { api } from "@/lib/client";
+import { api, friendlyStatusMessage, NETWORK_ERROR_MESSAGE } from "@/lib/client";
 import PageHeader from "@/components/PageHeader";
 import type { DataSource } from "@/lib/api";
 
@@ -103,7 +103,14 @@ export default function SourcesClient({
     const form = new FormData();
     form.append("file", file);
     // Raw fetch (not the JSON helper) so the browser sets the multipart boundary.
-    const res = await fetch("/api/bff/v1/sources/files", { method: "POST", body: form });
+    let res: Response;
+    try {
+      res = await fetch("/api/bff/v1/sources/files", { method: "POST", body: form });
+    } catch {
+      setBusy(false);
+      setError(NETWORK_ERROR_MESSAGE);
+      return;
+    }
     setBusy(false);
     if (res.ok) {
       const data = await res.json().catch(() => null);
@@ -118,7 +125,7 @@ export default function SourcesClient({
       router.refresh();
     } else {
       const data = await res.json().catch(() => null);
-      setError(data?.error?.message ?? `import failed (${res.status})`);
+      setError(data?.error?.message ?? friendlyStatusMessage(res.status));
     }
   }
 

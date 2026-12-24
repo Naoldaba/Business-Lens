@@ -16,8 +16,8 @@ interface NavItem {
 }
 
 // Mirrors the Figma navigation (docs/figma): a WORKSPACE section for the product
-// surfaces (landing in later phases) and a GOVERNANCE section for what Phase 1
-// ships. Items without an href are placeholders for upcoming phases.
+// surfaces and a GOVERNANCE section for administration. An item without an href
+// renders as a disabled placeholder (none currently).
 const workspace: NavItem[] = [
   { label: "AI Data Analyst", href: "/analyst", icon: "analyst" },
   { label: "Insights", href: "/insights", icon: "insight" },

@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import PageHeader from "@/components/PageHeader";
 import type { SavedAnalysis, Conversation } from "@/lib/api";
+import { api } from "@/lib/client";
 
 function timeAgo(iso: string): string {
   const d = new Date(iso).getTime();
@@ -26,12 +27,15 @@ export default function AnalysesClient({
 }) {
   const [analyses, setAnalyses] = useState(initialAnalyses);
   const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   async function remove(id: string) {
     setBusy(id);
+    setError(null);
     try {
-      const res = await fetch(`/api/bff/v1/analyses/${id}`, { method: "DELETE" });
-      if (res.ok) setAnalyses((prev) => prev.filter((a) => a.id !== id));
+      const { ok, error } = await api(`/v1/analyses/${id}`, { method: "DELETE" });
+      if (ok) setAnalyses((prev) => prev.filter((a) => a.id !== id));
+      else setError(error ?? "Couldn't delete that analysis. Please try again.");
     } finally {
       setBusy(null);
     }
@@ -48,6 +52,8 @@ export default function AnalysesClient({
           </Link>
         }
       />
+
+      {error && <p className="error">{error}</p>}
 
       <div className="section-h">Saved analyses</div>
       {analyses.length === 0 ? (

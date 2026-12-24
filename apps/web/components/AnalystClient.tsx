@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import PageHeader from "@/components/PageHeader";
 import AnalystTurn from "@/components/AnalystTurn";
 import type { AnalystResult, DataSource } from "@/lib/api";
+import { friendlyStatusMessage } from "@/lib/client";
 
 const PROGRESS = [
   "Understanding your question",
@@ -106,7 +107,7 @@ export default function AnalystClient({
         });
         const data = (await res.json()) as AnalystResult & { error?: { message?: string } };
         if (!res.ok && (data as { error?: { message?: string } }).error) {
-          setError((data as { error?: { message?: string } }).error?.message ?? `Request failed (${res.status})`);
+          setError((data as { error?: { message?: string } }).error?.message ?? friendlyStatusMessage(res.status));
         } else {
           if (!data.question) data.question = q;
           setTurns((prev) => [...prev, data]);

@@ -167,7 +167,7 @@ export default function MembersClient({
           {inviteLink && (
             <div className="card" style={{ marginTop: 12 }}>
               <p className="muted" style={{ marginTop: 0 }}>
-                Share this invitation link (email delivery arrives in Phase 8):
+                Share this invitation link with the person you're inviting:
               </p>
               <code style={{ wordBreak: "break-all" }}>{inviteLink}</code>
             </div>

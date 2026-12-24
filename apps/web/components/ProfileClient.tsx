@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { api } from "@/lib/client";
+import { api, friendlyStatusMessage, NETWORK_ERROR_MESSAGE } from "@/lib/client";
 import type { Me } from "@/lib/api";
 import PasswordInput from "@/components/PasswordInput";
 
@@ -128,7 +128,14 @@ export default function ProfileClient({ me }: { me: Me }) {
     fd.append("file", file);
     // Raw fetch (not the JSON api helper) so the browser sets the multipart
     // boundary; the BFF proxy forwards the body and content-type intact.
-    const res = await fetch("/api/bff/v1/me/avatar", { method: "POST", body: fd });
+    let res: Response;
+    try {
+      res = await fetch("/api/bff/v1/me/avatar", { method: "POST", body: fd });
+    } catch {
+      setAvatarBusy(false);
+      setProfileErr(NETWORK_ERROR_MESSAGE);
+      return;
+    }
     setAvatarBusy(false);
     if (res.ok) {
       const data = (await res.json()) as { avatar_url?: string };
@@ -136,7 +143,7 @@ export default function ProfileClient({ me }: { me: Me }) {
       setProfileMsg("Photo updated.");
       router.refresh();
     } else {
-      let msg = `Upload failed (${res.status}).`;
+      let msg = friendlyStatusMessage(res.status);
       try {
         const d = (await res.json()) as { error?: { message?: string } };
         if (d.error?.message) msg = d.error.message;
