@@ -55,8 +55,9 @@ ignore_errors = true
 follow_imports = "skip"
 
 [[tool.mypy.overrides]]
-# The servicer subclasses a generated base that resolves to Any.
-module = ["app.service"]
+# The servicer and the auth interceptor subclass generated/runtime bases that
+# resolve to Any.
+module = ["app.service", "app.server"]
 disallow_subclassing_any = false
 
 [tool.pytest.ini_options]

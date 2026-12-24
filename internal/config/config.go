@@ -41,6 +41,15 @@ type Config struct {
 	LogLevel    string // debug | info | warn | error
 	LogFormat   string // json | text
 	AIGRPCAddr  string // host:port of the Python AI service's gRPC endpoint
+	// AIGRPCTLS dials the AI service over TLS. Required when it is a public
+	// endpoint that terminates TLS (e.g. a Render web service on :443); leave
+	// false for the local plaintext gRPC on the Docker network.
+	AIGRPCTLS bool
+	// AISharedSecret, when set, is sent to the AI service as a bearer token so
+	// it can authenticate the backend. Set the same value on both services when
+	// the AI service is reachable over a public network; leave empty on a
+	// private network (the AI service then enforces no token).
+	AISharedSecret string
 
 	DatabaseURL string
 	RedisURL    string
@@ -118,6 +127,8 @@ func Load() (Config, error) {
 		LogLevel:          env("LOG_LEVEL", "info"),
 		LogFormat:         env("LOG_FORMAT", "json"),
 		AIGRPCAddr:        env("AI_GRPC_ADDR", "localhost:9001"),
+		AIGRPCTLS:         envBool("AI_GRPC_TLS", false),
+		AISharedSecret:    env("AI_SHARED_SECRET", ""),
 		DatabaseURL:       env("DATABASE_URL", ""),
 		RedisURL:          env("REDIS_URL", ""),
 		SessionTTL:        time.Duration(sessionHours) * time.Hour,

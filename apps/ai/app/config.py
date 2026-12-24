@@ -32,8 +32,19 @@ class Settings(BaseSettings):
     host: str = Field(default="0.0.0.0", validation_alias="AI_HOST")
     port: int = Field(default=8001, validation_alias="AI_PORT")
     # gRPC is the interservice transport (the Go backend calls this service).
-    grpc_port: int = Field(default=9001, validation_alias="AI_GRPC_PORT")
+    # PORT is accepted as a fallback so platforms that inject it (e.g. Render
+    # web services) are honored without extra configuration; AI_GRPC_PORT wins.
+    grpc_port: int = Field(
+        default=9001,
+        validation_alias=AliasChoices("AI_GRPC_PORT", "PORT"),
+    )
     environment: str = Field(default="development", validation_alias="ENVIRONMENT")
+
+    # Shared-secret token the backend must present (as x-ai-token metadata) to
+    # call this service. When set, the server rejects unauthenticated calls;
+    # leave empty on a private network to disable the check. Set the same value
+    # here and as AI_SHARED_SECRET on the Go backend.
+    ai_shared_secret: str = Field(default="", validation_alias="AI_SHARED_SECRET")
 
     # Provider-agnostic LLM selection (spec §9). LLM_PROVIDER picks the vendor;
     # LLM_MODEL names the model. ANTHROPIC_MODEL is still accepted as an alias of

@@ -37,7 +37,10 @@ func main() {
 		"ai_grpc_addr", cfg.AIGRPCAddr,
 	)
 
-	ai, err := aiclient.New(cfg.AIGRPCAddr)
+	ai, err := aiclient.New(cfg.AIGRPCAddr, aiclient.Options{
+		TLS:   cfg.AIGRPCTLS,
+		Token: cfg.AISharedSecret,
+	})
 	if err != nil {
 		logger.Error("ai client init failed", "error", err)
 		os.Exit(1)
