@@ -1,5 +1,5 @@
 import { getSession } from "@/lib/auth";
-import { serverFetch } from "@/lib/api";
+import { serverFetch, type OrgSettings } from "@/lib/api";
 import PageHeader from "@/components/PageHeader";
 import SettingsClient from "@/components/SettingsClient";
 
@@ -14,12 +14,12 @@ export default async function SettingsPage() {
       </div>
     );
   }
-  const org = (await res.json()) as { name: string; slug: string };
+  const org = (await res.json()) as OrgSettings;
 
   return (
     <div className="page">
-      <PageHeader title="Organization" subtitle="Settings for your tenant." />
-      <SettingsClient name={org.name} slug={org.slug} canManage={me?.role === "admin"} />
+      <PageHeader title="Organization" subtitle="Branding, defaults, and membership for your tenant." />
+      <SettingsClient org={org} canManage={me?.role === "admin"} />
     </div>
   );
 }

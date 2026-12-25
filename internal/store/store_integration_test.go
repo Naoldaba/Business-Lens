@@ -128,7 +128,8 @@ func TestAuditWrittenForSignupAndUpdate(t *testing.T) {
 	defer cleanup()
 
 	a, _ := signup(t, st, "Acme", "admin@acme.test")
-	if _, err := st.UpdateOrganization(ctx(), a.Organization.ID, a.User.ID, "Acme Inc", "corr-1"); err != nil {
+	if _, err := st.UpdateOrganization(ctx(), a.Organization.ID, a.User.ID,
+		store.UpdateOrgSettingsInput{Name: "Acme Inc", FiscalYearStartMonth: 1}, "corr-1"); err != nil {
 		t.Fatalf("update org: %v", err)
 	}
 

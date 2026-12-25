@@ -36,6 +36,9 @@ type orgDTO struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	Slug string `json:"slug"`
+	// Branding, populated for the active organization so the sidebar can show it.
+	AccentColor string `json:"accent_color,omitempty"`
+	LogoURL     string `json:"logo_url,omitempty"`
 }
 
 type meResponse struct {
@@ -77,7 +80,10 @@ func (s *Server) buildMe(ctx context.Context, caller *store.SessionContext) (meR
 	if caller.Session.OrganizationID != "" {
 		org, err := s.store.OrganizationByID(ctx, caller.Session.OrganizationID, caller.User.ID)
 		if err == nil {
-			resp.ActiveOrg = &orgDTO{ID: org.ID, Name: org.Name, Slug: org.Slug}
+			resp.ActiveOrg = &orgDTO{
+				ID: org.ID, Name: org.Name, Slug: org.Slug,
+				AccentColor: org.AccentColor, LogoURL: orgLogoURL(org),
+			}
 		} else if !errors.Is(err, store.ErrNotFound) {
 			return meResponse{}, err
 		}

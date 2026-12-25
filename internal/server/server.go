@@ -95,6 +95,9 @@ func (s *Server) Routes() http.Handler {
 	// --- Organization settings ---
 	mux.HandleFunc("GET /v1/orgs/current", s.requirePermission(rbac.PermOrgRead, s.handleGetOrg))
 	mux.HandleFunc("PATCH /v1/orgs/current", s.requirePermission(rbac.PermOrgManage, s.handleUpdateOrg))
+	mux.HandleFunc("GET /v1/orgs/current/logo", s.requirePermission(rbac.PermOrgRead, s.handleGetOrgLogo))
+	mux.HandleFunc("POST /v1/orgs/current/logo", s.requirePermission(rbac.PermOrgManage, s.handleUploadOrgLogo))
+	mux.HandleFunc("DELETE /v1/orgs/current/logo", s.requirePermission(rbac.PermOrgManage, s.handleDeleteOrgLogo))
 
 	// --- Members ---
 	mux.HandleFunc("GET /v1/members", s.requirePermission(rbac.PermMembersRead, s.handleListMembers))

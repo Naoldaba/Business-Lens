@@ -120,7 +120,19 @@ type Organization struct {
 	Slug      string    `json:"slug"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
+
+	// Settings (00016): branding + org-wide defaults.
+	AccentColor          string     `json:"-"`
+	Timezone             string     `json:"-"`
+	FiscalYearStartMonth int        `json:"-"`
+	Currency             string     `json:"-"`
+	LogoKey              string     `json:"-"`
+	LogoContentType      string     `json:"-"`
+	LogoUpdatedAt        *time.Time `json:"-"`
 }
+
+// HasLogo reports whether the organization has a logo stored (object store or DB).
+func (o Organization) HasLogo() bool { return o.LogoKey != "" || o.LogoContentType != "" }
 
 // User is a global identity that may belong to several organizations.
 type User struct {

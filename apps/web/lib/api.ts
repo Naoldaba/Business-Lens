@@ -26,6 +26,21 @@ export interface OrgSummary {
   id: string;
   name: string;
   slug: string;
+  accent_color?: string;
+  logo_url?: string;
+}
+
+// Full tenant settings shown on the Organization page (GET /v1/orgs/current).
+export interface OrgSettings {
+  id: string;
+  name: string;
+  slug: string;
+  accent_color: string;
+  timezone: string;
+  fiscal_year_start_month: number;
+  currency: string;
+  logo_url: string;
+  role_counts: Record<string, number>;
 }
 
 export interface Me {

@@ -88,6 +88,9 @@ export default function Sidebar({
   onToggle?: () => void;
 }) {
   const pathname = usePathname();
+  const orgLogo = me.active_organization?.logo_url
+    ? `/api/bff${me.active_organization.logo_url}`
+    : "";
   const workspaceNav = workspace.map((item) => {
     if (item.label === "Insights" && insightCount > 0) return { ...item, count: insightCount };
     if (item.label === "AI Agents" && agentCount > 0) return { ...item, count: agentCount };
@@ -101,7 +104,18 @@ export default function Sidebar({
     <aside className="sidebar">
       <div className="sidebar-head">
         <Link href="/admin" className="brand" style={{ textDecoration: "none", color: "inherit" }}>
-          <Image src="/logo.png" alt="Business Lens" width={34} height={34} />
+          {orgLogo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={orgLogo}
+              alt={me.active_organization?.name ?? "Organization"}
+              width={34}
+              height={34}
+              style={{ borderRadius: 8, objectFit: "contain", background: "#fff" }}
+            />
+          ) : (
+            <Image src="/logo.png" alt="Business Lens" width={34} height={34} />
+          )}
           <span>
             <span className="brand-name" style={{ display: "block" }}>
               Business Lens
