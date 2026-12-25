@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/business-lens/business-lens/internal/email"
 	"github.com/business-lens/business-lens/internal/id"
 	"github.com/business-lens/business-lens/internal/rbac"
 )
@@ -22,6 +23,9 @@ type CreateInvitationInput struct {
 	TokenHash     string
 	TTL           time.Duration
 	CorrelationID string
+	// InviteLink is the fully-built accept URL the email links to. The store
+	// never sees the plaintext token; the caller builds the link from it.
+	InviteLink string
 }
 
 // CreateInvitation records a pending invitation and audits it.
@@ -41,6 +45,23 @@ func (s *Store) CreateInvitation(ctx context.Context, in CreateInvitationInput) 
 			invID, in.OrgID, in.Email, string(in.Role), in.TokenHash, in.ActorUserID, expires,
 		); err != nil {
 			return fmt.Errorf("store: insert invitation: %w", err)
+		}
+		// Enqueue the invitation email in the SAME transaction (transactional
+		// outbox): it is sent iff the invitation row commits. Skipped when the
+		// caller did not supply a link (e.g. older callers / tests).
+		if in.InviteLink != "" {
+			var orgName string
+			if err := tx.QueryRow(ctx,
+				`SELECT name FROM organizations WHERE id=$1::uuid`, in.OrgID,
+			).Scan(&orgName); err != nil {
+				return fmt.Errorf("store: invitation org name: %w", err)
+			}
+			if err := enqueueEmail(ctx, tx, in.OrgID, email.TemplateInvitation, in.Email, email.Payload{
+				Email: in.Email, OrgName: orgName, Role: string(in.Role),
+				Link: in.InviteLink, ExpiresText: expiresText(in.TTL),
+			}); err != nil {
+				return err
+			}
 		}
 		return insertAudit(ctx, tx, auditRecord{
 			OrgID: in.OrgID, ActorUserID: in.ActorUserID, Action: "invitation.created",

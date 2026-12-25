@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/joho/godotenv"
@@ -96,6 +97,20 @@ type Config struct {
 	AnthropicAPIKey string
 	GeminiAPIKey    string
 	OpenAIAPIKey    string
+
+	// AppBaseURL is the public origin of the web app (e.g. https://app.example.com),
+	// used to build the links in account-lifecycle emails (invitation, password
+	// reset, email confirmation). Defaults to the local dev web origin.
+	AppBaseURL string
+
+	// SMTP delivers transactional emails (Phase 15). When SMTPHost is empty the
+	// backend falls back to a log sender, so the stack runs without email infra
+	// in dev. SMTPFrom is the envelope/header From address.
+	SMTPHost     string
+	SMTPPort     int
+	SMTPUsername string
+	SMTPPassword string
+	SMTPFrom     string
 }
 
 // Load reads configuration from a .env file (if present) and the environment,
@@ -116,6 +131,10 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	schedSecs, err := envInt("SCHEDULER_INTERVAL_SECONDS", 60)
+	if err != nil {
+		return Config{}, err
+	}
+	smtpPort, err := envInt("SMTP_PORT", 587)
 	if err != nil {
 		return Config{}, err
 	}
@@ -148,6 +167,12 @@ func Load() (Config, error) {
 		AnthropicAPIKey: env("ANTHROPIC_API_KEY", ""),
 		GeminiAPIKey:    env("GEMINI_API_KEY", ""),
 		OpenAIAPIKey:    env("OPENAI_API_KEY", ""),
+		AppBaseURL:      strings.TrimRight(env("APP_BASE_URL", "http://localhost:3000"), "/"),
+		SMTPHost:        env("SMTP_HOST", ""),
+		SMTPPort:        smtpPort,
+		SMTPUsername:    env("SMTP_USERNAME", ""),
+		SMTPPassword:    env("SMTP_PASSWORD", ""),
+		SMTPFrom:        env("SMTP_FROM", "Business Lens <no-reply@business-lens.local>"),
 	}
 
 	key, err := loadEncryptionKey(cfg.IsProduction())

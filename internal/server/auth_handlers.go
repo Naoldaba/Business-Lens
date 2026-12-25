@@ -154,6 +154,12 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Send the email-confirmation (Phase 15). Best-effort: a failure here must not
+	// fail signup — the user is created and can request a resend.
+	if err := s.sendVerificationEmail(r, res.User.ID, req.Email, req.Name); err != nil {
+		s.logger.ErrorContext(r.Context(), "signup: enqueue verification email failed", "error", err)
+	}
+
 	s.setSessionCookie(w, token)
 	caller := &store.SessionContext{Session: res.Session, User: res.User, Membership: &res.Membership}
 	me, err := s.buildMe(r.Context(), caller)

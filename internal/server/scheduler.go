@@ -3,6 +3,8 @@ package server
 import (
 	"context"
 	"time"
+
+	"github.com/business-lens/business-lens/internal/email"
 )
 
 // Phase 8: the in-process scheduler (docs/implementation_plan.md Phase 8; spec
@@ -41,8 +43,10 @@ func (s *Server) StartScheduler(ctx context.Context) {
 				return
 			case <-first.C:
 				s.runAlertSweep(ctx)
+				s.runEmailOutbox(ctx)
 			case <-ticker.C:
 				s.runAlertSweep(ctx)
+				s.runEmailOutbox(ctx)
 				// Weekly-summary and insight generation are heavier; run hourly.
 				if time.Since(lastSummarySweep) >= time.Hour {
 					s.runSummarySweep(ctx)
@@ -89,6 +93,72 @@ func (s *Server) runAlertSweep(ctx context.Context) {
 	if len(due) > 0 {
 		s.logger.InfoContext(ctx, "scheduler: alert sweep complete", "evaluated", len(due))
 	}
+}
+
+// maxEmailAttempts bounds outbox retries before a row is marked permanently
+// failed (one claim increments the count, so this caps total tries).
+const maxEmailAttempts = 6
+
+// runEmailOutbox drains the transactional email outbox (Phase 15): it claims a
+// batch of due, pending emails, renders and sends each, and records the outcome.
+// Claiming leases rows (pushes next_attempt_at out), so sending over the network
+// never blocks another tick and a transient failure is retried with backoff.
+func (s *Server) runEmailOutbox(ctx context.Context) {
+	claimed, err := s.store.ClaimDueEmails(ctx, 20)
+	if err != nil {
+		s.logger.ErrorContext(ctx, "scheduler: claim outbox emails failed", "error", err)
+		return
+	}
+	for _, c := range claimed {
+		if ctx.Err() != nil {
+			return
+		}
+		rendered, rerr := email.Render(c.Template, c.Payload)
+		if rerr != nil {
+			// A render error will not fix itself on retry: fail permanently.
+			s.logger.ErrorContext(ctx, "scheduler: render email failed",
+				"outbox_id", c.ID, "template", c.Template, "error", rerr)
+			_ = s.store.MarkEmailFailed(ctx, c.ID, rerr.Error(), nil)
+			continue
+		}
+		sendCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		serr := s.email.Send(sendCtx, email.Message{
+			To: c.To, Subject: rendered.Subject, HTML: rendered.HTML, Text: rendered.Text,
+		})
+		cancel()
+		if serr != nil {
+			next := s.emailRetryAt(c.Attempts)
+			if next == nil {
+				s.logger.ErrorContext(ctx, "scheduler: email delivery failed permanently",
+					"outbox_id", c.ID, "attempts", c.Attempts, "error", serr)
+			} else {
+				s.logger.WarnContext(ctx, "scheduler: email delivery failed, will retry",
+					"outbox_id", c.ID, "attempts", c.Attempts, "error", serr)
+			}
+			_ = s.store.MarkEmailFailed(ctx, c.ID, serr.Error(), next)
+			continue
+		}
+		if err := s.store.MarkEmailSent(ctx, c.ID); err != nil {
+			s.logger.ErrorContext(ctx, "scheduler: mark email sent failed", "outbox_id", c.ID, "error", err)
+		}
+	}
+	if len(claimed) > 0 {
+		s.logger.InfoContext(ctx, "scheduler: email outbox drained", "claimed", len(claimed))
+	}
+}
+
+// emailRetryAt returns the next attempt time for a failed send using capped
+// exponential backoff, or nil when retries are exhausted.
+func (s *Server) emailRetryAt(attempts int) *time.Time {
+	if attempts >= maxEmailAttempts {
+		return nil
+	}
+	backoff := time.Duration(1<<attempts) * time.Minute // 2,4,8,16,32,64 min
+	if backoff > time.Hour {
+		backoff = time.Hour
+	}
+	t := time.Now().Add(backoff)
+	return &t
 }
 
 // runSummarySweep generates the latest weekly summary for each org that has alert

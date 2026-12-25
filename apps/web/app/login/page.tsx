@@ -12,7 +12,6 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [showReset, setShowReset] = useState(false);
   const [busy, setBusy] = useState(false);
 
   async function onSubmit(e: React.FormEvent) {
@@ -74,13 +73,9 @@ export default function LoginPage() {
         <div className="field">
           <div className="field-row">
             <label htmlFor="password">Password</label>
-            <button
-              type="button"
-              className="link-btn link-sm"
-              onClick={() => setShowReset((s) => !s)}
-            >
+            <Link className="link-btn link-sm" href="/forgot-password">
               Forgot password?
-            </button>
+            </Link>
           </div>
           <PasswordInput
             id="password"
@@ -88,12 +83,6 @@ export default function LoginPage() {
             onChange={setPassword}
             autoComplete="current-password"
           />
-          {showReset && (
-            <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>
-              Self-service reset isn&apos;t available yet — ask a workspace admin
-              to reset your password.
-            </p>
-          )}
         </div>
         {error && <p className="error">{error}</p>}
         <button className="btn btn-primary btn-block" type="submit" disabled={busy}>

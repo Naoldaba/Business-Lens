@@ -10,6 +10,7 @@ import (
 
 	"github.com/business-lens/business-lens/internal/aiclient"
 	"github.com/business-lens/business-lens/internal/config"
+	"github.com/business-lens/business-lens/internal/email"
 	"github.com/business-lens/business-lens/internal/objectstore"
 	"github.com/business-lens/business-lens/internal/rbac"
 	"github.com/business-lens/business-lens/internal/secrets"
@@ -28,6 +29,7 @@ type Server struct {
 	cipher  *secrets.Cipher
 	ai      aiclient.Generator
 	objects objectstore.Store
+	email   email.Sender
 }
 
 // New builds a Server. A failure to construct the credential cipher is logged
@@ -51,7 +53,13 @@ func New(st *store.Store, logger *slog.Logger, cfg config.Config, ai aiclient.Ge
 		objects, _ = objectstore.New(objectstore.Config{})
 	}
 	logger.Info("object storage", "provider", objects.Provider(), "enabled", objects.Enabled())
-	return &Server{store: st, logger: logger, cfg: cfg, cipher: cipher, ai: ai, objects: objects}
+	// Transactional email sender (Phase 15): SMTP when configured, else a log
+	// sender so the stack runs without email infrastructure in dev.
+	sender := email.NewSender(email.SMTPConfig{
+		Host: cfg.SMTPHost, Port: cfg.SMTPPort, Username: cfg.SMTPUsername,
+		Password: cfg.SMTPPassword, From: cfg.SMTPFrom,
+	}, logger)
+	return &Server{store: st, logger: logger, cfg: cfg, cipher: cipher, ai: ai, objects: objects, email: sender}
 }
 
 // Routes returns the HTTP handler for the API, with authentication applied to
@@ -64,12 +72,18 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /v1/auth/login", s.handleLogin)
 	mux.HandleFunc("GET /v1/invitations/{token}", s.handlePreviewInvitation)
 	mux.HandleFunc("POST /v1/auth/accept-invitation", s.handleAcceptInvitation)
+	// Account-lifecycle email flows (Phase 15). All public: the secret token is
+	// the authorization, exactly like invitation acceptance.
+	mux.HandleFunc("POST /v1/auth/forgot-password", s.handleForgotPassword)
+	mux.HandleFunc("POST /v1/auth/reset-password", s.handleResetPassword)
+	mux.HandleFunc("POST /v1/auth/verify-email", s.handleVerifyEmail)
 
 	// --- Authenticated (any role) ---
 	mux.HandleFunc("POST /v1/auth/logout", s.requireAuth(s.handleLogout))
 	mux.HandleFunc("GET /v1/me", s.requireAuth(s.handleMe))
 	mux.HandleFunc("POST /v1/auth/switch-org", s.requireAuth(s.handleSwitchOrg))
 	mux.HandleFunc("GET /v1/roles", s.requireAuth(s.handleListRoles))
+	mux.HandleFunc("POST /v1/auth/resend-verification", s.requireAuth(s.handleResendVerification))
 
 	// --- Profile management (own account) ---
 	mux.HandleFunc("PATCH /v1/me", s.requireAuth(s.handleUpdateProfile))

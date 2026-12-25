@@ -1,0 +1,10 @@
+{{define "content"}}
+<h1 style="margin:16px 0 8px 0; font-size:22px; font-weight:700; color:#ffffff; letter-spacing:-0.3px;">Confirm your email</h1>
+<p style="margin:0 0 16px 0; font-size:15px; line-height:1.65; color:#c2cad2;">
+  {{if .Name}}Welcome, {{.Name}}!{{else}}Welcome!{{end}} Please confirm that
+  <strong style="color:#ffffff;">{{.Email}}</strong> is your email address to finish setting up your Business Lens account.
+</p>
+<p style="margin:0 0 4px 0; font-size:15px; line-height:1.65; color:#c2cad2;">
+  Confirming your email keeps your account secure and lets us send you the alerts and reports you subscribe to.
+</p>
+{{end}}

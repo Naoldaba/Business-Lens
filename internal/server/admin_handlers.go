@@ -190,14 +190,17 @@ func (s *Server) handleCreateInvitation(w http.ResponseWriter, r *http.Request) 
 		TokenHash:     tokenHash,
 		TTL:           s.cfg.InvitationTTL,
 		CorrelationID: logging.CorrelationID(r.Context()),
+		// Enqueue the invitation email transactionally with the invite row.
+		InviteLink: s.authLink("/invite", token),
 	})
 	if err != nil {
 		s.internalError(w, r, "create invitation", err)
 		return
 	}
 
-	// The plaintext token is returned once. No email delivery in Phase 1, so
-	// the inviter shares the accept link out of band (email lands in Phase 8).
+	// The invitation email is enqueued transactionally (Phase 15). The plaintext
+	// token is still returned once so the inviter can also share the link
+	// directly (e.g. when email delivery is not configured).
 	resp := map[string]any{
 		"invitation": toInvitationDTO(inv),
 		"token":      token,
