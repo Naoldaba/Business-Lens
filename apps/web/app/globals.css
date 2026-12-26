@@ -1,32 +1,49 @@
-/* Business Lens design system.
-   Derived from the Figma mockups in docs/figma (ai_data_analyst.png,
-   dashboards.png, logo.png): a near-black dark theme with GREEN for governance /
-   trust / positive signals and ORANGE/peach for action / data. Future sessions
-   must keep new UI consistent with these tokens and the mockups — see CLAUDE.md. */
+/* Business Lens design system — bold modern dark (2026-12 redesign).
+   A deep, cool near-black theme with real elevation (shadows, gradient tiles,
+   accent bars), a tightened type scale, and WCAG-AA text contrast. Accent ROLES
+   are unchanged from the original Figma intent: GREEN = governance / trust /
+   positive, ORANGE = action / data / primary — but in richer, saturated,
+   accessible tones (see tokens below). The direction reference is now
+   docs/redesign-mockup.html (supersedes the pastel docs/figma mockups for color,
+   contrast, fields and elevation; the figma layouts still hold). Future sessions
+   must keep new UI consistent with these tokens and that mockup — see CLAUDE.md. */
 :root {
-  --bg: #141414; /* app background */
-  --sidebar: #171717; /* left rail */
-  --surface: #1e1e1e; /* cards / panels */
-  --surface-2: #262626; /* nested / hover / active nav */
-  --border: #2b2b2b;
-  --border-strong: #383838;
+  /* Neutrals — cooler, deeper, with real steps for elevation. */
+  --bg: #0a0c10; /* app background */
+  --sidebar: #0d1014; /* left rail */
+  --surface: #14181e; /* cards / panels */
+  --surface-2: #1b2027; /* nested / hover / active nav */
+  --surface-3: #232a33; /* elevated / active */
+  --border: #242b34;
+  --border-strong: #36404c;
 
-  --text: #ededed;
-  --text-muted: #8b9199;
-  --text-faint: #6b7178;
+  /* Text — all pass WCAG AA on --surface. */
+  --text: #f3f6fa;
+  --text-muted: #aeb9c6; /* ~8:1 on surface */
+  --text-faint: #7f8b99; /* ~4.6:1 — captions / large text only */
 
-  --green: #7ee0a8; /* governance, trust, positive */
-  --green-dim: rgba(126, 224, 168, 0.12);
-  --orange: #f0a878; /* action, data, primary */
-  --orange-strong: #ef9a63;
-  --orange-dim: rgba(240, 168, 120, 0.14);
-  --danger: #f08a8a;
+  --green: #3ddc84; /* governance, trust, positive */
+  --green-strong: #2bc46f;
+  --green-dim: rgba(61, 220, 132, 0.12);
+  --green-text: #7af0ac; /* green text on dark (higher contrast) */
+  --orange: #ff9d5c; /* action, data, primary */
+  --orange-strong: #ff8a3d;
+  --orange-dim: rgba(255, 157, 92, 0.14);
+  --blue: #6ea8ff; /* info */
+  --danger: #ff6b6b;
+  --danger-dim: rgba(255, 107, 107, 0.12);
+  --warn: #ffcf6b;
 
-  --radius: 12px;
-  --radius-sm: 8px;
+  --radius: 14px;
+  --radius-sm: 9px;
   --radius-pill: 999px;
 
-  --font-sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  /* Elevation + focus. */
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 1px 1px rgba(0, 0, 0, 0.3);
+  --shadow-2: 0 8px 24px -6px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4);
+  --ring: 0 0 0 3px rgba(255, 157, 92, 0.28);
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 }
 
@@ -44,6 +61,17 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
+/* Faint ambient depth, like premium dashboards. Fixed so it doesn't scroll. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(900px 500px at 12% -5%, rgba(61, 220, 132, 0.05), transparent 60%),
+    radial-gradient(900px 500px at 100% 0%, rgba(255, 157, 92, 0.05), transparent 55%);
+}
 
 a {
   color: var(--orange);
@@ -60,7 +88,13 @@ code,
 }
 
 h1 {
-  font-size: 24px;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+h2 {
+  font-size: 15px;
+  font-weight: 650;
   letter-spacing: -0.01em;
 }
 
@@ -70,6 +104,7 @@ h1 {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 20px;
+  box-shadow: var(--shadow-1);
 }
 
 /* -------------------------------------------------------------- Buttons */
@@ -79,29 +114,36 @@ h1 {
   gap: 6px;
   font: inherit;
   font-size: 14px;
-  font-weight: 500;
-  padding: 8px 14px;
+  font-weight: 550;
+  padding: 9px 15px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
   background: var(--surface-2);
   color: var(--text);
   cursor: pointer;
   transition:
-    background 0.12s ease,
-    border-color 0.12s ease;
+    background 0.13s ease,
+    border-color 0.13s ease,
+    filter 0.13s ease;
 }
 .btn:hover {
-  background: #2f2f2f;
+  background: var(--surface-3);
+  border-color: #454f5c;
+}
+.btn:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
 }
 .btn-primary {
-  background: var(--orange);
-  border-color: var(--orange);
-  color: #1b1205;
-  font-weight: 600;
+  background: linear-gradient(180deg, var(--orange), var(--orange-strong));
+  border-color: var(--orange-strong);
+  color: #2a1403;
+  font-weight: 700;
+  box-shadow: 0 2px 10px -2px rgba(255, 138, 61, 0.5);
 }
 .btn-primary:hover {
-  background: var(--orange-strong);
-  border-color: var(--orange-strong);
+  background: linear-gradient(180deg, var(--orange), var(--orange-strong));
+  filter: brightness(1.06);
 }
 .btn-danger {
   color: var(--danger);
@@ -124,7 +166,8 @@ h1 {
   margin-bottom: 16px;
 }
 .field label {
-  font-size: 13px;
+  font-size: 12.5px;
+  font-weight: 550;
   color: var(--text-muted);
 }
 /* Any <label> that directly wraps a text field, select, or textarea stacks its
@@ -143,17 +186,23 @@ label:has(> textarea) {
 .input,
 .select {
   font: inherit;
-  padding: 9px 11px;
+  padding: 10px 12px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
-  background: #121212;
+  background: #0d1014;
   color: var(--text);
+  transition:
+    border-color 0.13s ease,
+    box-shadow 0.13s ease;
+}
+.input::placeholder {
+  color: var(--text-faint);
 }
 .input:focus,
 .select:focus {
   outline: none;
   border-color: var(--orange);
-  box-shadow: 0 0 0 2px var(--orange-dim);
+  box-shadow: var(--ring);
 }
 
 /* --------------------------------------------------------------- Tables */
@@ -193,13 +242,13 @@ table.data tr:last-child td {
   white-space: nowrap;
 }
 .badge-green {
-  color: var(--green);
-  border-color: rgba(126, 224, 168, 0.35);
+  color: var(--green-text);
+  border-color: rgba(61, 220, 132, 0.3);
   background: var(--green-dim);
 }
 .badge-orange {
   color: var(--orange);
-  border-color: rgba(240, 168, 120, 0.35);
+  border-color: rgba(255, 157, 92, 0.32);
   background: var(--orange-dim);
 }
 .dot {
@@ -225,10 +274,20 @@ table.data tr:last-child td {
 
 /* ------------------------------------------------------------- KPI tile */
 .kpi {
-  background: var(--surface);
+  background: linear-gradient(180deg, var(--surface-2), var(--surface));
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 18px;
+  box-shadow: var(--shadow-1);
+  position: relative;
+  overflow: hidden;
+}
+.kpi::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--orange), transparent);
 }
 .kpi .kpi-top {
   display: flex;
@@ -404,9 +463,9 @@ table.data tr:last-child td {
   text-decoration: none;
 }
 .nav-item.active {
-  background: var(--surface-2);
+  background: var(--surface-3);
   color: var(--text);
-  border-left-color: var(--green);
+  border-left-color: var(--orange);
 }
 .nav-item.disabled {
   opacity: 0.5;
@@ -430,10 +489,11 @@ table.data tr:last-child td {
 }
 .nav-item .count {
   font-size: 11px;
-  color: var(--green);
-  background: var(--green-dim);
+  font-weight: 700;
+  color: var(--orange);
+  background: var(--orange-dim);
   border-radius: var(--radius-pill);
-  padding: 0 7px;
+  padding: 1px 7px;
 }
 
 .sidebar-footer {
@@ -1123,7 +1183,7 @@ input[type="radio"]:disabled {
 }
 .source-card:hover {
   border-color: var(--border-strong);
-  background: #212121;
+  background: var(--surface-2);
   text-decoration: none;
 }
 .source-card-top {
@@ -1489,7 +1549,7 @@ input[type="radio"]:disabled {
   font-family: var(--font-mono);
   font-size: 12.5px;
   line-height: 1.55;
-  background: #121212;
+  background: #0d1014;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 14px;
@@ -1547,7 +1607,7 @@ input[type="radio"]:disabled {
   padding: 10px 12px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
-  background: #121212;
+  background: #0d1014;
   color: var(--text);
 }
 .ask-input:focus {
@@ -1664,7 +1724,7 @@ input[type="radio"]:disabled {
   text-overflow: ellipsis;
 }
 .bar-track {
-  background: #141414;
+  background: #0d1014;
   border-radius: 4px;
   height: 18px;
   overflow: hidden;
@@ -1795,7 +1855,7 @@ table.data td.num {
   gap: 2px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-pill);
-  background: #141414;
+  background: #0d1014;
 }
 .seg {
   font: inherit;
@@ -1846,7 +1906,7 @@ table.data td.num {
   border-radius: var(--radius-pill);
   border: 1px solid var(--border);
   color: var(--text-muted);
-  background: #141414;
+  background: #0d1014;
 }
 
 /* single-series time-series line chart (dataviz: one orange data hue) */
@@ -2032,12 +2092,12 @@ table.data td.num {
 }
 .badge.insight-sev.insight-info {
   color: var(--green);
-  border-color: rgba(126, 224, 168, 0.35);
+  border-color: rgba(61, 220, 132, 0.3);
   background: var(--green-dim);
 }
 .badge.insight-sev.insight-warning {
   color: var(--orange);
-  border-color: rgba(240, 168, 120, 0.35);
+  border-color: rgba(255, 157, 92, 0.32);
   background: var(--orange-dim);
 }
 .badge.insight-sev.insight-critical {
@@ -2112,7 +2172,7 @@ table.data td.num {
 }
 .report-item:hover {
   border-color: var(--border-strong);
-  background: #212121;
+  background: var(--surface-2);
 }
 .report-item.active {
   border-color: var(--orange);
@@ -2361,7 +2421,7 @@ table.data td.num {
   margin-bottom: 12px;
 }
 .approval-pre {
-  background: #121212;
+  background: #0d1014;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 12px;
@@ -2534,7 +2594,7 @@ table.data td.num {
   border-left: 3px solid var(--border-strong);
   border-radius: var(--radius-sm);
   padding: 10px 12px;
-  background: #121212;
+  background: #0d1014;
 }
 .step-top {
   display: flex;
@@ -2633,7 +2693,7 @@ table.data td.num {
   padding: 10px 12px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
-  background: #121212;
+  background: #0d1014;
   max-height: 160px;
   overflow-y: auto;
 }
@@ -2658,7 +2718,7 @@ table.data td.num {
 
 .badge-amber {
   color: var(--orange);
-  border-color: rgba(240, 168, 120, 0.35);
+  border-color: rgba(255, 157, 92, 0.32);
   background: var(--orange-dim);
 }
 .badge-red {
@@ -2740,12 +2800,12 @@ table.data td.num {
 }
 .sens-pii {
   color: var(--orange);
-  border-color: rgba(240, 168, 120, 0.35);
+  border-color: rgba(255, 157, 92, 0.32);
   background: var(--orange-dim);
 }
 .sens-sensitive {
   color: var(--orange-strong);
-  border-color: rgba(240, 168, 120, 0.45);
+  border-color: rgba(255, 157, 92, 0.42);
   background: var(--orange-dim);
 }
 .sens-restricted {
