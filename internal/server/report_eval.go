@@ -57,6 +57,9 @@ func (s *Server) generateReport(ctx context.Context, orgID, actorUserID, reportI
 		OrgID: orgID, ActorUserID: actorUserID, ReportID: reportID,
 		PeriodKey: periodKey, Title: title, Content: content,
 		NextRunAt: nextReportRun(report.Cadence, time.Now().UTC()),
+		// Deliver (Phase 16): email the recipients when this run is newly created.
+		Recipients: report.Recipients,
+		Link:       s.cfg.AppBaseURL + "/reports",
 	}
 	if start != nil {
 		in.PeriodStart = start

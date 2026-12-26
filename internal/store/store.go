@@ -129,6 +129,9 @@ type Organization struct {
 	LogoKey              string     `json:"-"`
 	LogoContentType      string     `json:"-"`
 	LogoUpdatedAt        *time.Time `json:"-"`
+	// AlertWebhookURL (00017): optional org-wide Slack/Teams incoming webhook that
+	// receives alert-breach notifications (Phase 17).
+	AlertWebhookURL string `json:"-"`
 }
 
 // HasLogo reports whether the organization has a logo stored (object store or DB).

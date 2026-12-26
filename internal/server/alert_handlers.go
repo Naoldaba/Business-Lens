@@ -1,10 +1,13 @@
 package server
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -330,21 +333,26 @@ func (s *Server) evaluateAlert(ctx context.Context, due store.DueAlert) alertOut
 		formatMetricValue(&value, reading.Format, reading.Unit),
 		comparisonLabel(due.Comparison), due.Threshold)
 	created, err := s.store.RecordEvaluation(ctx, store.RecordEvaluationInput{
-		OrgID: due.OrgID, ActorUserID: due.ActorUserID, AlertID: due.ID,
+		OrgID: due.OrgID, ActorUserID: due.ActorUserID, AlertID: due.ID, AlertName: due.Name,
 		PeriodKey: periodKey(due.Cadence, time.Now().UTC()), Status: "breach",
 		Value: &value, Threshold: due.Threshold, Comparison: due.Comparison,
 		Message: msg, NextRunAt: next,
+		// Deliver (Phase 17): email the recipients, atomically with the event.
+		Recipients: due.Recipients, Link: s.cfg.AppBaseURL + "/alerts",
 	})
 	if err != nil {
 		return alertOutcome{err: err}
 	}
 	if created {
-		// Notification delivery (email) is out of scope for the MVP; the event is
-		// the record of the breach and the inbox is the delivery surface. Recipients
-		// are logged so the intent is observable (spec §9).
 		s.logger.InfoContext(ctx, "alert breach",
 			"alert_id", due.ID, "org", due.OrgID, "value", value,
-			"threshold", due.Threshold, "recipients", due.Recipients)
+			"threshold", due.Threshold, "recipients", len(due.Recipients))
+		// Best-effort Slack/Teams webhook (Phase 17). Email above is the durable
+		// channel; this is a fire-and-forget convenience, so a failure is logged
+		// and never affects the recorded event or the sweep.
+		if org, oerr := s.store.OrganizationByID(ctx, due.OrgID, due.ActorUserID); oerr == nil {
+			s.postAlertWebhook(ctx, org.AlertWebhookURL, fmt.Sprintf("🔔 *%s* — %s", due.Name, msg))
+		}
 	}
 	return alertOutcome{breached: true, value: &value, message: msg, newEvent: created}
 }
@@ -371,6 +379,43 @@ func nextRun(cadence string, now time.Time) time.Time {
 		return now.Add(7 * 24 * time.Hour)
 	default:
 		return now.Add(24 * time.Hour)
+	}
+}
+
+// postAlertWebhook POSTs a Slack/Teams-compatible {"text": ...} message to an
+// org's configured incoming webhook. Best-effort: an empty URL is a no-op and any
+// failure is logged, never returned — email is the durable channel.
+//
+// shortcut: SSRF is bounded only by requiring https, so a malicious admin could
+// still target an internal https host (the response is never surfaced, so this
+// leaks only the alert text). Block private/link-local hosts and cap redirects
+// before exposing webhook config to non-admins.
+func (s *Server) postAlertWebhook(ctx context.Context, rawURL, text string) {
+	rawURL = strings.TrimSpace(rawURL)
+	if rawURL == "" {
+		return
+	}
+	if u, err := url.Parse(rawURL); err != nil || u.Scheme != "https" || u.Host == "" {
+		s.logger.WarnContext(ctx, "alert webhook skipped: url must be a valid https URL", "error", err)
+		return
+	}
+	body, _ := json.Marshal(map[string]string{"text": text})
+	reqCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, rawURL, bytes.NewReader(body))
+	if err != nil {
+		s.logger.WarnContext(ctx, "alert webhook build failed", "error", err)
+		return
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		s.logger.WarnContext(ctx, "alert webhook delivery failed", "error", err)
+		return
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		s.logger.WarnContext(ctx, "alert webhook non-2xx response", "status", resp.StatusCode)
 	}
 }
 

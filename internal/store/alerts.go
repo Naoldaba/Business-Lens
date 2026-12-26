@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/business-lens/business-lens/internal/email"
 	"github.com/business-lens/business-lens/internal/id"
 )
 
@@ -410,6 +411,7 @@ type RecordEvaluationInput struct {
 	OrgID       string
 	ActorUserID string
 	AlertID     string
+	AlertName   string
 	PeriodKey   string
 	Status      string // breach | ok
 	Value       *float64
@@ -417,6 +419,12 @@ type RecordEvaluationInput struct {
 	Comparison  string
 	Message     string
 	NextRunAt   time.Time
+	// Delivery (Phase 17): when a NEW breach event is created, one alert_fired
+	// email is enqueued per recipient, atomically in this event's transaction.
+	// Link is the public URL recipients open. Empty Recipients delivers nothing.
+	Recipients []string
+	Link       string
+	OrgName    string
 }
 
 // RecordEvaluation records an evaluation idempotently and advances the alert's
@@ -452,10 +460,22 @@ func (s *Store) RecordEvaluation(ctx context.Context, in RecordEvaluationInput) 
 			return fmt.Errorf("store: insert alert event: %w", e)
 		}
 		created = true
+		// Deliver (Phase 17): enqueue one alert_fired email per recipient in this
+		// same transaction (only for a breach), so delivery commits with the event
+		// and the idempotency key above makes it exactly-once.
+		if in.Status == "breach" {
+			for _, to := range in.Recipients {
+				if err := enqueueEmail(ctx, tx, in.OrgID, email.TemplateAlertFired, to, email.Payload{
+					Title: in.AlertName, Body: in.Message, Link: in.Link, OrgName: in.OrgName,
+				}); err != nil {
+					return err
+				}
+			}
+		}
 		return insertAudit(ctx, tx, auditRecord{
 			OrgID: in.OrgID, ActorUserID: in.ActorUserID, Action: "alert.evaluated",
 			ResourceType: "alert", ResourceID: in.AlertID,
-			Metadata: map[string]any{"status": in.Status, "period": in.PeriodKey},
+			Metadata: map[string]any{"status": in.Status, "period": in.PeriodKey, "delivered": len(in.Recipients)},
 		})
 	})
 	return created, err

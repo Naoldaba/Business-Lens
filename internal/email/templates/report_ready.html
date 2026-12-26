@@ -1,0 +1,7 @@
+{{define "content"}}
+<h1 style="margin:16px 0 8px 0; font-size:22px; font-weight:700; color:#ffffff; letter-spacing:-0.3px;">{{if .Title}}{{.Title}}{{else}}Your report is ready{{end}}</h1>
+<p style="margin:0 0 16px 0; font-size:15px; line-height:1.65; color:#c2cad2;">
+  A scheduled report {{if .OrgName}}for <strong style="color:#ffffff;">{{.OrgName}}</strong> {{end}}has just been generated. Open it to see the figures, the SQL behind each section, and the underlying evidence.
+</p>
+{{if .Body}}<p style="margin:0 0 4px 0; font-size:15px; line-height:1.65; color:#c2cad2;">{{.Body}}</p>{{end}}
+{{end}}

@@ -21,9 +21,11 @@ var templateFS embed.FS
 
 // Known template names (must match the DB CHECK in 00015_email_outbox.sql).
 const (
-	TemplateInvitation   = "invitation"
+	TemplateInvitation    = "invitation"
 	TemplatePasswordReset = "password_reset"
-	TemplateVerification = "email_verification"
+	TemplateVerification  = "email_verification"
+	TemplateReportReady   = "report_ready" // Phase 16: scheduled report delivery
+	TemplateAlertFired    = "alert_fired"  // Phase 17: alert notifications
 )
 
 // meta holds the per-template copy that lives in Go rather than the HTML: the
@@ -50,6 +52,16 @@ var templateMeta = map[string]meta{
 		preheader: "Confirm your email to finish setting up your account.",
 		button:    "Confirm email",
 	},
+	TemplateReportReady: {
+		subject:   func(p Payload) string { return orDefault(p.Title, "Your report is ready") },
+		preheader: "A scheduled report has been generated.",
+		button:    "View report",
+	},
+	TemplateAlertFired: {
+		subject:   func(p Payload) string { return "Alert: " + orDefault(p.Title, "a KPI threshold was crossed") },
+		preheader: "A KPI alert you subscribe to has breached its threshold.",
+		button:    "View alert",
+	},
 }
 
 const footerNote = "This is an automated message from Business Lens. If you weren't expecting it, you can ignore it safely."
@@ -63,6 +75,10 @@ type Payload struct {
 	Role        string `json:"role"`
 	Link        string `json:"link"`
 	ExpiresText string `json:"expires_text"`
+	// Title/Body are used by the report_ready and alert_fired templates (Phases
+	// 16 & 17): Title is the heading/subject, Body is the notification detail.
+	Title string `json:"title,omitempty"`
+	Body  string `json:"body,omitempty"`
 }
 
 // Rendered is a ready-to-send email.
@@ -143,6 +159,9 @@ func plainText(m meta, p Payload) string {
 	b.WriteString("\n\n")
 	if p.Name != "" {
 		fmt.Fprintf(&b, "Hi %s,\n\n", p.Name)
+	}
+	if p.Body != "" {
+		fmt.Fprintf(&b, "%s\n\n", p.Body)
 	}
 	fmt.Fprintf(&b, "%s\n\n%s\n", m.button, p.Link)
 	if p.ExpiresText != "" {

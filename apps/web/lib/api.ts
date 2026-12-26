@@ -40,6 +40,7 @@ export interface OrgSettings {
   fiscal_year_start_month: number;
   currency: string;
   logo_url: string;
+  alert_webhook_url: string;
   role_counts: Record<string, number>;
 }
 

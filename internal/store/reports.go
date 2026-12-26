@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/business-lens/business-lens/internal/email"
 	"github.com/business-lens/business-lens/internal/id"
 )
 
@@ -266,6 +267,12 @@ type RecordReportRunInput struct {
 	Title       string
 	Content     []byte
 	NextRunAt   *time.Time
+	// Delivery (Phase 16): when a NEW run is created, one report_ready email is
+	// enqueued per recipient, atomically in this run's transaction. Link is the
+	// public URL recipients open to read the run. Empty Recipients delivers nothing.
+	Recipients []string
+	Link       string
+	OrgName    string
 }
 
 // RecordReportRun stores a run idempotently (one per report per period), advances
@@ -306,10 +313,21 @@ func (s *Store) RecordReportRun(ctx context.Context, in RecordReportRunInput) (R
 		}
 		created = true
 		run.Content = content
+		// Deliver (Phase 16): enqueue one report_ready email per recipient in this
+		// same transaction, so delivery commits with the run and the idempotency
+		// key above makes it exactly-once (a retried tick that no-ops the run sends
+		// nothing).
+		for _, to := range in.Recipients {
+			if err := enqueueEmail(ctx, tx, in.OrgID, email.TemplateReportReady, to, email.Payload{
+				Title: in.Title, Link: in.Link, OrgName: in.OrgName,
+			}); err != nil {
+				return err
+			}
+		}
 		return insertAudit(ctx, tx, auditRecord{
 			OrgID: in.OrgID, ActorUserID: in.ActorUserID, Action: "report.generated",
 			ResourceType: "report", ResourceID: in.ReportID,
-			Metadata: map[string]any{"period": in.PeriodKey},
+			Metadata: map[string]any{"period": in.PeriodKey, "delivered": len(in.Recipients)},
 		})
 	})
 	if err != nil {

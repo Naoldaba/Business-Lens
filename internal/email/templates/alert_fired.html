@@ -1,0 +1,16 @@
+{{define "content"}}
+<h1 style="margin:16px 0 8px 0; font-size:22px; font-weight:700; color:#ffffff; letter-spacing:-0.3px;">Alert breached</h1>
+<p style="margin:0 0 12px 0; font-size:15px; line-height:1.65; color:#c2cad2;">
+  A KPI alert you subscribe to {{if .OrgName}}in <strong style="color:#ffffff;">{{.OrgName}}</strong> {{end}}has crossed its threshold:
+</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 8px 0;">
+  <tr>
+    <td style="padding:14px 16px; background-color:#1a1410; border:1px solid #3a2a1c; border-left:3px solid #ff8a4c; border-radius:10px; font-size:15px; line-height:1.55; color:#ffd9bf;">
+      {{if .Title}}<strong style="color:#ffffff;">{{.Title}}</strong><br />{{end}}{{if .Body}}{{.Body}}{{end}}
+    </td>
+  </tr>
+</table>
+<p style="margin:0 0 4px 0; font-size:13px; line-height:1.6; color:#8b97a3;">
+  This is a statistical threshold crossing recorded against your governed metric — investigate the trend in the app before acting on it.
+</p>
+{{end}}

@@ -57,12 +57,12 @@ func (s *Store) OrganizationByID(ctx context.Context, orgID, actorUserID string)
 		return tx.QueryRow(ctx,
 			`SELECT id::text, name, slug, created_at, updated_at,
 			        accent_color, timezone, fiscal_year_start_month, currency,
-			        logo_key, logo_content_type, logo_updated_at
+			        logo_key, logo_content_type, logo_updated_at, alert_webhook_url
 			 FROM organizations WHERE id = $1::uuid`,
 			orgID,
 		).Scan(&o.ID, &o.Name, &o.Slug, &o.CreatedAt, &o.UpdatedAt,
 			&o.AccentColor, &o.Timezone, &o.FiscalYearStartMonth, &o.Currency,
-			&o.LogoKey, &o.LogoContentType, &o.LogoUpdatedAt)
+			&o.LogoKey, &o.LogoContentType, &o.LogoUpdatedAt, &o.AlertWebhookURL)
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Organization{}, ErrNotFound
@@ -81,6 +81,7 @@ type UpdateOrgSettingsInput struct {
 	Timezone             string
 	FiscalYearStartMonth int
 	Currency             string
+	AlertWebhookURL      string
 }
 
 // UpdateOrganization updates an organization's name, branding, and defaults, and
@@ -91,15 +92,17 @@ func (s *Store) UpdateOrganization(ctx context.Context, orgID, actorUserID strin
 		err := tx.QueryRow(ctx,
 			`UPDATE organizations
 			    SET name = $2, accent_color = $3, timezone = $4,
-			        fiscal_year_start_month = $5, currency = $6, updated_at = now()
+			        fiscal_year_start_month = $5, currency = $6, alert_webhook_url = $7,
+			        updated_at = now()
 			  WHERE id = $1::uuid
 			 RETURNING id::text, name, slug, created_at, updated_at,
 			        accent_color, timezone, fiscal_year_start_month, currency,
-			        logo_key, logo_content_type, logo_updated_at`,
+			        logo_key, logo_content_type, logo_updated_at, alert_webhook_url`,
 			orgID, in.Name, in.AccentColor, in.Timezone, in.FiscalYearStartMonth, in.Currency,
+			in.AlertWebhookURL,
 		).Scan(&o.ID, &o.Name, &o.Slug, &o.CreatedAt, &o.UpdatedAt,
 			&o.AccentColor, &o.Timezone, &o.FiscalYearStartMonth, &o.Currency,
-			&o.LogoKey, &o.LogoContentType, &o.LogoUpdatedAt)
+			&o.LogoKey, &o.LogoContentType, &o.LogoUpdatedAt, &o.AlertWebhookURL)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}

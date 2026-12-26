@@ -49,6 +49,7 @@ export default function SettingsClient({
   const [timezone, setTimezone] = useState(org.timezone || "UTC");
   const [fiscalMonth, setFiscalMonth] = useState(org.fiscal_year_start_month || 1);
   const [currency, setCurrency] = useState(org.currency || "");
+  const [webhook, setWebhook] = useState(org.alert_webhook_url || "");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -75,6 +76,7 @@ export default function SettingsClient({
         timezone,
         fiscal_year_start_month: fiscalMonth,
         currency,
+        alert_webhook_url: webhook.trim(),
       }),
     });
     setBusy(false);
@@ -266,6 +268,32 @@ export default function SettingsClient({
         <p className="muted" style={{ fontSize: 12, marginTop: 4 }}>
           Changes save with the Identity &amp; branding form above.
         </p>
+      </div>
+
+      {/* --- Alert notifications --- */}
+      <div className="card">
+        <div className="card-head">
+          <div>
+            <h2 className="card-title">Alert notifications</h2>
+            <p className="card-sub">Where KPI alert breaches are sent. Each alert also emails its own recipients.</p>
+          </div>
+        </div>
+        <div className="field">
+          <label htmlFor="org-webhook">Slack / Teams incoming webhook</label>
+          <input
+            id="org-webhook"
+            className="input mono"
+            type="url"
+            inputMode="url"
+            value={webhook}
+            placeholder="https://hooks.slack.com/services/…"
+            onChange={(e) => setWebhook(e.target.value)}
+            disabled={!canManage}
+          />
+          <p className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+            Optional. When a threshold alert breaches, a message is posted here (best-effort, https only). Saves with the form above.
+          </p>
+        </div>
       </div>
 
       {/* --- Members summary --- */}

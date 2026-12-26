@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -29,6 +30,7 @@ type orgSettingsDTO struct {
 	FiscalYearStartMonth int            `json:"fiscal_year_start_month"`
 	Currency             string         `json:"currency"`
 	LogoURL              string         `json:"logo_url"`
+	AlertWebhookURL      string         `json:"alert_webhook_url"`
 	RoleCounts           map[string]int `json:"role_counts"`
 }
 
@@ -42,7 +44,7 @@ func (s *Server) orgSettingsDTO(r *http.Request, org store.Organization, caller 
 		ID: org.ID, Name: org.Name, Slug: org.Slug,
 		AccentColor: org.AccentColor, Timezone: org.Timezone,
 		FiscalYearStartMonth: org.FiscalYearStartMonth, Currency: org.Currency,
-		LogoURL: orgLogoURL(org), RoleCounts: counts,
+		LogoURL: orgLogoURL(org), AlertWebhookURL: org.AlertWebhookURL, RoleCounts: counts,
 	}
 }
 
@@ -62,6 +64,7 @@ type updateOrgRequest struct {
 	Timezone             *string `json:"timezone"`
 	FiscalYearStartMonth *int    `json:"fiscal_year_start_month"`
 	Currency             *string `json:"currency"`
+	AlertWebhookURL      *string `json:"alert_webhook_url"`
 }
 
 // hexColorRe matches a #rrggbb (or #rgb) accent color.
@@ -85,6 +88,13 @@ func (s *Server) handleUpdateOrg(w http.ResponseWriter, r *http.Request) {
 		Timezone:             strings.TrimSpace(orElseStr(req.Timezone, current.Timezone)),
 		FiscalYearStartMonth: orElseInt(req.FiscalYearStartMonth, current.FiscalYearStartMonth),
 		Currency:             strings.ToUpper(strings.TrimSpace(orElseStr(req.Currency, current.Currency))),
+		AlertWebhookURL:      strings.TrimSpace(orElseStr(req.AlertWebhookURL, current.AlertWebhookURL)),
+	}
+	if in.AlertWebhookURL != "" {
+		if u, err := url.Parse(in.AlertWebhookURL); err != nil || u.Scheme != "https" || u.Host == "" {
+			writeError(w, http.StatusBadRequest, "invalid_request", "alert_webhook_url must be an https URL")
+			return
+		}
 	}
 	if in.Name == "" {
 		writeError(w, http.StatusBadRequest, "invalid_request", "name is required")
