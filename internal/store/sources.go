@@ -675,6 +675,26 @@ func (s *Store) DatasetSample(ctx context.Context, orgID, actorUserID, datasetID
 	return columns, out, nil
 }
 
+// DatasetLocation returns a dataset's source id, qualified table, and the
+// owning source's kind — enough to sample a live database table when the
+// dataset has no stored rows (database sources are queried live, not ingested).
+func (s *Store) DatasetLocation(ctx context.Context, orgID, actorUserID, datasetID string) (sourceID, schema, table, sourceKind string, err error) {
+	err = s.tx(ctx, orgScope(orgID, actorUserID), func(ctx context.Context, tx pgx.Tx) error {
+		row := tx.QueryRow(ctx,
+			`SELECT d.source_id::text, d.schema_name, d.table_name, s.kind
+			 FROM datasets d JOIN data_sources s ON s.id = d.source_id
+			 WHERE d.id = $1::uuid`, datasetID)
+		if scanErr := row.Scan(&sourceID, &schema, &table, &sourceKind); scanErr != nil {
+			if errors.Is(scanErr, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			return fmt.Errorf("store: dataset location: %w", scanErr)
+		}
+		return nil
+	})
+	return sourceID, schema, table, sourceKind, err
+}
+
 // DeleteDataSource removes a source (cascading to its catalog and rows) and
 // audits the deletion.
 func (s *Store) DeleteDataSource(ctx context.Context, orgID, actorUserID, sourceID, correlationID string) error {

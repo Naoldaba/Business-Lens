@@ -77,12 +77,60 @@ func (s *Server) handleDatasetSample(w http.ResponseWriter, r *http.Request) {
 	if rows == nil {
 		rows = []map[string]any{}
 	}
+	// Database sources are queried live (not ingested into dataset_rows), so a
+	// stored sample is empty for them — fetch a bounded read-only sample from the
+	// live source instead. File imports keep their stored rows.
+	if len(rows) == 0 {
+		if liveCols, liveRows, ok := s.liveDatasetSample(r.Context(), caller.Session.OrganizationID,
+			caller.User.ID, r.PathValue("id"), 50); ok {
+			cols, rows = liveCols, liveRows
+		}
+	}
 	// Phase 14: mask classified columns before the sample leaves the Go plane,
 	// when org governance policy enables masking (spec §4). Column classification
 	// is tenant-scoped, so this never leaks another tenant's data.
 	rows = s.maskSampleRows(r.Context(), caller.Session.OrganizationID, caller.User.ID,
 		r.PathValue("id"), rows)
 	writeJSON(w, http.StatusOK, map[string]any{"columns": cols, "rows": rows})
+}
+
+// liveDatasetSample fetches a bounded, read-only sample straight from a database
+// source for a dataset that has no stored rows. It returns ok=false (rather than
+// an error) on any problem, so the caller simply falls back to the empty sample.
+func (s *Server) liveDatasetSample(ctx context.Context, orgID, userID, datasetID string, limit int) ([]string, []map[string]any, bool) {
+	if s.cipher == nil {
+		return nil, nil, false
+	}
+	sourceID, schema, table, kind, err := s.store.DatasetLocation(ctx, orgID, userID, datasetID)
+	if err != nil || kind != "postgres" || table == "" {
+		return nil, nil, false
+	}
+	detail, err := s.store.DataSourceByID(ctx, orgID, userID, sourceID)
+	if err != nil {
+		return nil, nil, false
+	}
+	password, err := s.decryptPGCredentials(ctx, orgID, userID, sourceID)
+	if err != nil {
+		return nil, nil, false
+	}
+	conn, err := connectors.NewPostgres(ctx, connectors.PostgresConfig{
+		Host: detail.Source.Host, Port: detail.Source.Port, Database: detail.Source.Database,
+		Username: detail.Source.DBUsername, Password: password, SSLMode: detail.Source.SSLMode,
+	}, connectors.DefaultLimits)
+	if err != nil {
+		return nil, nil, false
+	}
+	defer conn.Close()
+
+	tableRef := quoteIdent(table)
+	if schema != "" {
+		tableRef = quoteIdent(schema) + "." + tableRef
+	}
+	res, err := conn.RunQuery(ctx, "SELECT * FROM "+tableRef, nil, connectors.Limits{MaxRows: limit})
+	if err != nil {
+		return nil, nil, false
+	}
+	return res.Columns, sanitizeRows(res.Columns, res.Rows), true
 }
 
 // maskSampleRows applies each sensitive column's masking strategy to a bounded

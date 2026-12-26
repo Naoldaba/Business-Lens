@@ -94,6 +94,12 @@ export default function ActionsClient({
     });
     if (res.ok && res.data) {
       setActions((prev) => prev.map((a) => (a.id === id ? res.data!.action : a)));
+      // Approving a create_task action executes it and inserts a task; refetch
+      // so the Tasks tab reflects it without a full page reload.
+      if (decision === "approve") {
+        const t = await api<{ tasks: Task[] }>("/v1/tasks");
+        if (t.ok && t.data) setTasks(t.data.tasks ?? []);
+      }
     }
   }
 

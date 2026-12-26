@@ -1,6 +1,10 @@
 package connectors
 
-import "fmt"
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+)
 
 // ColumnProfile is a light statistical profile of a column computed from a
 // bounded sample of rows. It is explicitly sample-based so the catalog can label
@@ -88,6 +92,14 @@ func stringify(v any) string {
 	case fmt.Stringer:
 		return truncate(t.String(), 120)
 	default:
+		// Driver types such as pgtype.Numeric/Date marshal to a JSON scalar
+		// (a number, or a quoted date); %v would print their internal struct
+		// (e.g. "{5100 -2 false finite true}"). Prefer the JSON form.
+		if m, ok := v.(json.Marshaler); ok {
+			if b, err := m.MarshalJSON(); err == nil {
+				return truncate(strings.Trim(string(b), `"`), 120)
+			}
+		}
 		return truncate(fmt.Sprintf("%v", v), 120)
 	}
 }
