@@ -73,6 +73,30 @@ body::before {
     radial-gradient(900px 500px at 100% 0%, rgba(255, 157, 92, 0.05), transparent 55%);
 }
 
+/* Slim custom scrollbars app-wide (the sidebar keeps its own hidden one). */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: var(--radius-pill);
+  border: 3px solid var(--bg); /* inset look, keeps the thumb slim */
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #4a5663;
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
 a {
   color: var(--orange);
   text-decoration: none;
